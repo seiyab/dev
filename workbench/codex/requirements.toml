@@ -12,7 +12,7 @@ deny_read = [
   "/home/node/.codex/session_index.jsonl",
   "/home/node/.codex/sessions",
   "/home/node/.codex/archived_sessions",
+  # .history is a symlink to this directory. Mask the target once.
   "/home/node/.workbench",
-  "/home/node/.history",
   "/tmp/tmux-1000",
 ]
