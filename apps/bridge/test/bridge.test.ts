@@ -255,6 +255,29 @@ test(
   },
 );
 
+test("preserves UTF-8 terminal output under a C locale", async (t) => {
+  const locale = process.env.LC_ALL;
+  process.env.LC_ALL = "C";
+  t.after(() => {
+    if (locale === undefined) delete process.env.LC_ALL;
+    else process.env.LC_ALL = locale;
+  });
+  const f = await fixture();
+  try {
+    const terminal = await attach(f);
+    terminal.send({
+      type: "input",
+      data: "printf 'Unicode: \\303\\251 \\344\\270\\255 \\360\\237\\232\\200\\n'\r",
+    });
+    await terminal.waitFor(() =>
+      terminal.output().includes("Unicode: é 中 🚀"),
+    );
+    await terminal.detach();
+  } finally {
+    await f.close();
+  }
+});
+
 test(
   "slow consumers pause output until they acknowledge it",
   { timeout: 15000 },

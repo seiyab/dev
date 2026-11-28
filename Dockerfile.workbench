@@ -36,6 +36,7 @@ RUN git clone https://github.com/seiyab/nv.git /home/node/.config/nvim \
     && umask 077 && mkdir /home/node/.config/git && touch /home/node/.config/git/config
 
 ENV PATH="/opt/workbench/apps/git-broker/bin:${PATH}" \
+    LANG=C.UTF-8 \
     WORKBENCH_HOST=0.0.0.0 \
     WORKBENCH_SHELL=/usr/bin/zsh \
     WORKBENCH_STATE_DIR=/home/node/.workbench \
