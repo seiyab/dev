@@ -120,6 +120,8 @@ export function registerTerminalWebSocket(
             terminal = pty.spawn(
               "tmux",
               [
+                // Keep browser attachments UTF-8 regardless of the host locale.
+                "-u",
                 "-L",
                 tmux.socket,
                 "-f",
