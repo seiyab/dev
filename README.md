@@ -105,7 +105,7 @@ edits share revision checks, so conflicting edits from another browser require r
 docker compose -f compose.workbench.yaml down
 ```
 
-This preserves the project, workbench state, Codex, and Neovim data volumes. Do not add `--volumes`
+This preserves the project, workbench state, Codex, Git, and Neovim data volumes. Do not add `--volumes`
 unless you intend to delete that data.
 
 The prototype uses separate volumes and configuration from the original
@@ -128,7 +128,9 @@ The workbench image includes pinned releases of
 [lazygit 0.66.3](https://github.com/jesseduffield/lazygit/releases/tag/v0.66.3), and
 [Codex CLI](https://github.com/openai/codex) (`@openai/codex@0.171.0`). The Neovim
 and lazygit archives are SHA-256 checked for both arm64 and amd64. Git's default
-editor inside the container is `nvim`.
+editor inside the container is `nvim`. The Git volume preserves
+`~/.config/git` across container recreation. Git writes `git config --global`
+settings to `~/.config/git/config` when `~/.gitconfig` is absent.
 
 `/home/node/.config/nvim` is a checkout of [seiyab/nv](https://github.com/seiyab/nv),
 pinned to `7a7e3830290bf2b7805de2d0a9cbfa76bee18327`. Its plugin manager installs
