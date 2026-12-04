@@ -9,6 +9,7 @@ import { WebSocketServer } from "ws";
 import { MAX_MESSAGE_BYTES } from "@workbench/protocol";
 import { createAuthState } from "./state/auth.js";
 import { workspaceStore } from "./state/workspace.js";
+import { monitorAgents } from "./state/agents.js";
 import { createTerminalState } from "./state/terminals.js";
 import { createTmux } from "./tmux.js";
 import { registerLogin } from "./routes/login/index.js";
@@ -62,6 +63,7 @@ export function startBridge(config: BridgeConfig) {
   );
   const terminalState = createTerminalState();
   const tmux = createTmux(config.tmuxSocket);
+  const agents = monitorAgents(tmux.socket, () => workspace.get().terminals);
   const app = new Hono();
 
   app.use("*", async (c, next) => {
@@ -100,6 +102,7 @@ export function startBridge(config: BridgeConfig) {
   });
   registerGetSession(app, { terminalState });
   registerGetWorkspace(app, { workspace });
+  app.get("/api/agents", async (c) => c.json(await agents.get()));
   registerUpdateSessions(app, {
     workspace,
     terminalState,
@@ -135,6 +138,7 @@ export function startBridge(config: BridgeConfig) {
   return {
     server,
     close: async () => {
+      agents.close();
       for (const detach of terminalState.controllers.values()) detach();
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolveClose) =>

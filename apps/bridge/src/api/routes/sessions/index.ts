@@ -3,7 +3,12 @@ import { randomBytes } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
 import { bodyLimit } from "hono/body-limit";
-import { MAX_TERMINALS } from "@workbench/protocol";
+import {
+  MAX_TERMINALS,
+  paneIds,
+  parseLayout,
+  split,
+} from "@workbench/protocol";
 import type { workspaceStore } from "../../state/workspace.js";
 import type { createTerminalState } from "../../state/terminals.js";
 import type { createTmux } from "../../tmux.js";
@@ -100,11 +105,50 @@ export function registerUpdateSessions(
     const session = state.sessions.find((s) => s.id === body.id);
     if (!session) return c.text("Unknown session", 404);
     if (body.action === "select") {
+      let layout = session.layout;
+      if (body.terminalId !== undefined) {
+        const terminals = state.terminals.filter(
+          (t) => t.sessionId === session.id,
+        );
+        const terminal = terminals.find(
+          (t) => t.id === body.terminalId && t.started,
+        );
+        if (!terminal) return c.text("Agent terminal is unavailable", 409);
+
+        const leaves = paneIds(layout.root);
+        if (leaves.includes(terminal.id)) {
+          layout = {
+            ...layout,
+            activeId: terminal.id,
+            zoomedId: layout.zoomedId ? terminal.id : null,
+          };
+        } else {
+          // Try the active pane first, then other panes if its split is too deep.
+          let reopened = null;
+          for (const target of new Set([layout.activeId, ...leaves])) {
+            reopened = parseLayout(
+              {
+                root: split(layout.root, target, terminal.id, "x"),
+                activeId: terminal.id,
+                zoomedId: null,
+              },
+              terminals,
+            );
+            if (reopened) break;
+          }
+          if (!reopened)
+            return c.text(
+              "Close a pane in this session before reopening the agent terminal",
+              409,
+            );
+          layout = reopened;
+        }
+      }
       return c.json(
         workspace.update({
           ...state,
           selectedSessionId: session.id,
-          layout: session.layout,
+          layout,
           sessions: state.sessions.map((s) =>
             s.id === session.id ? { ...s, archived: false } : s,
           ),

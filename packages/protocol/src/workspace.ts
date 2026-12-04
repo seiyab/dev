@@ -29,10 +29,17 @@ export interface WorkSession {
   archived: boolean;
   layout: Layout;
 }
+export interface AgentStatus {
+  terminalId: string;
+  sessionId: string;
+  state: "working" | "needs-input";
+  since: number;
+}
 export type SessionAction =
   | { action: "create"; name: string; directory: string }
   | { action: "rename"; id: string; name: string }
-  | { action: "select" | "archive" | "delete"; id: string };
+  | { action: "select"; id: string; terminalId?: string }
+  | { action: "archive" | "delete"; id: string };
 export interface WorkspaceState {
   version: 2;
   sessions: WorkSession[];
@@ -95,4 +102,33 @@ export function parseLayout(
   )
     return null;
   return { root, activeId: layout.activeId, zoomedId: layout.zoomedId };
+}
+
+export function replace(
+  node: PaneNode | null,
+  id: string,
+  replacement: PaneNode | null,
+): PaneNode | null {
+  if (!node || node.id === id) return replacement;
+  if (node.type === "terminal") return node;
+  const first = replace(node.first, id, replacement),
+    second = replace(node.second, id, replacement);
+  return first && second ? { ...node, first, second } : (first ?? second);
+}
+export function split(
+  root: PaneNode | null,
+  target: string | null,
+  id: string,
+  axis: "x" | "y",
+): PaneNode {
+  const leaf: PaneNode = { type: "terminal", id };
+  if (!root || !target) return leaf;
+  return replace(root, target, {
+    type: "split",
+    id: crypto.randomUUID(),
+    axis,
+    ratio: 0.5,
+    first: { type: "terminal", id: target },
+    second: leaf,
+  })!;
 }
