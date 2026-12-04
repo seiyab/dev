@@ -44,7 +44,7 @@
 .host :global(.xterm) {
   height: 100%;
 }
-.host .xterm .xterm-viewport {
+.host :global(.xterm .xterm-viewport) {
   background: var(--terminal-background);
 }
 .footer {
