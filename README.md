@@ -11,10 +11,13 @@ docker compose -f compose.workbench.yaml up --build -d
 docker compose -f compose.workbench.yaml exec workbench cat /home/node/.workbench/access-key
 ```
 
-Open **http://localhost:3000**, then enter the access key. Use this exact hostname:
-the bridge checks Host and Origin. The key is generated on first startup and kept
-in a named volume; it is never printed in application logs. Anyone with the key
-can obtain a terminal in this workspace. Do not share it or place it in a URL.
+Open **http://localhost:3000**, then enter the access key. The `frontend` service
+publishes this loopback address, serves the UI, and forwards API and WebSocket
+traffic to the bridge in `workbench`. Use the exact hostname because requests
+are checked against the configured Host and Origin. The key is generated on
+first startup and kept in a named volume; it is never printed in application
+logs. Anyone with the key can obtain a terminal in this workspace. Do not share
+it or place it in a URL.
 
 Reloading or closing the browser preserves the layout and running shells through
 tmux. Disconnect detaches without ending a shell. A second browser connection to
@@ -244,7 +247,8 @@ Open http://localhost:3000, using the same access key file. `WORKBENCH_HOST`,
 `WORKBENCH_PORT`, `WORKBENCH_ORIGIN`, `WORKBENCH_STATE_DIR`,
 `WORKBENCH_WORKSPACE_DIR`, `WORKBENCH_WEB_ROOT`, `WORKBENCH_SHELL`, and
 `WORKBENCH_TMUX_SOCKET` configure the bridge. Relative paths resolve from the
-bridge process's working directory. The origin must be a single exact origin,
+bridge process's working directory. Set `WORKBENCH_WEB_ROOT` to an empty value
+to disable static asset serving. The origin must be a single exact origin,
 without a trailing slash. Do not expose the bridge on a network interface
 without an appropriately secured deployment.
 

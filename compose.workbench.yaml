@@ -1,11 +1,24 @@
 services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - workbench
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
   workbench:
     build:
       context: .
       dockerfile: Dockerfile.workbench
     init: true
-    ports:
-      - "127.0.0.1:3000:3000"
     environment:
       WORKBENCH_ORIGIN: http://localhost:3000
     volumes:
