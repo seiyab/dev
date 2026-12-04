@@ -38,9 +38,14 @@
   text-align: left;
   min-width: 180px;
 }
-.select span,
 .select small {
   display: block;
+  overflow-wrap: anywhere;
+}
+.sessionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   overflow-wrap: anywhere;
 }
 .dialog label {
@@ -60,6 +65,36 @@
   margin-top: 16px;
 }
 
+.agentIcon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+}
+
 .attention {
-  color: var(--text);
+  color: var(--warning);
+  border: 1px solid currentColor;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.working {
+  color: var(--accent);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .working {
+    animation: spin 1s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }

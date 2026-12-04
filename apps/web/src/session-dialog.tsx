@@ -222,12 +222,20 @@ export function SessionDialog({
                   (agent) =>
                     agent.sessionId === s.id && agent.state === "working",
                 );
+                const status = waiting
+                  ? layoutFull
+                    ? "Codex needs input (pane limit reached)"
+                    : "Codex needs input"
+                  : working
+                    ? "Codex working"
+                    : undefined;
                 return (
                   <div class={styles.row} key={s.id}>
                     <button
                       disabled={busy}
                       class={styles.select}
                       aria-current={s.id === selectedId ? "true" : undefined}
+                      aria-description={status}
                       onClick={() =>
                         void submit({
                           action: "select",
@@ -238,24 +246,24 @@ export function SessionDialog({
                         })
                       }
                     >
-                      <span>
-                        {s.archived ? "Reopen" : "Switch to"} {s.name}
-                        {s.id === selectedId ? " (current)" : ""}
+                      <span class={styles.sessionTitle}>
+                        <span>
+                          {s.archived ? "Reopen" : "Switch to"} {s.name}
+                          {s.id === selectedId ? " (current)" : ""}
+                        </span>
+                        {status && (
+                          <span
+                            aria-hidden="true"
+                            title={status}
+                            class={`${styles.agentIcon} ${waiting ? styles.attention : styles.working}`}
+                          >
+                            {waiting ? "!" : ""}
+                          </span>
+                        )}
                       </span>
                       <small>
                         {s.directory}
                         {s.archived ? " · Archived" : ""}
-                        {waiting ? (
-                          <strong class={styles.attention}>
-                            {" "}
-                            · Codex needs input
-                            {layoutFull ? " (pane limit reached)" : ""}
-                          </strong>
-                        ) : working ? (
-                          " · Codex working"
-                        ) : (
-                          ""
-                        )}
                       </small>
                     </button>
                     <button

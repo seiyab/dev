@@ -447,7 +447,13 @@ test("session picker follows Codex attention to a detached terminal", async ({
   );
   await prefix(page, "s");
   const row = page.getByRole("button", { name: /^Switch to Default/ });
-  await expect(row).toContainText("Codex working");
+  const spinner = row.getByTitle("Codex working");
+  await expect(spinner).toBeVisible();
+  await expect(row).toHaveAccessibleDescription("Codex working");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(spinner).toHaveCSS("animation-duration", "1s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toHaveCSS("animation-name", "none");
   await page.keyboard.press("Escape");
 
   await prefix(page, "x");
@@ -469,7 +475,8 @@ test("session picker follows Codex attention to a detached terminal", async ({
     "[ . ] Action Required | Default",
   ]);
   await prefix(page, "s");
-  await expect(row).toContainText("Codex needs input");
+  await expect(row.getByTitle("Codex needs input")).toBeVisible();
+  await expect(row).toHaveAccessibleDescription("Codex needs input");
   await page.keyboard.press("k");
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
@@ -488,8 +495,8 @@ test("session picker follows Codex attention to a detached terminal", async ({
   );
   await prefix(page, "s");
   await cleared;
-  await expect(row).not.toContainText("Codex needs input");
-  await expect(row).not.toContainText("Codex working");
+  await expect(row.getByTitle("Codex needs input")).toHaveCount(0);
+  await expect(row.getByTitle("Codex working")).toHaveCount(0);
 });
 
 test("session picker supports keyboard navigation, search, and creation", async ({

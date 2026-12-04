@@ -117,12 +117,12 @@ network access is available; this is not an egress sandbox.
 
 ### Codex status in the session picker
 
-**Ctrl-g s** shows **Codex working** or **Codex needs input** when an interactive
-Codex terminal reports activity. Selecting a waiting session focuses its
-oldest observed waiting terminal and reopens it if the layout has room. Status
-refreshes every two seconds and follows the foreground Codex process, including
-while you work in another session. Idle Codex sessions and ordinary shells have no
-status label. Keep Codex's default terminal title and animation settings for
+**Ctrl-g s** shows a spinner while Codex is working and a circled exclamation
+mark when it needs input. Hover over the icon for its status. Selecting a waiting
+session focuses its oldest observed waiting terminal and reopens it if the layout
+has room. Status refreshes every two seconds and follows the foreground Codex
+process, including while you work in another session. Idle Codex sessions and
+ordinary shells have no icon. Keep Codex's default terminal title and animation settings for
 working status.
 
 ## Container tools
