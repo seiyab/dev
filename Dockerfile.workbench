@@ -3,12 +3,12 @@ FROM node:22.23.5-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 make g++ tmux bash zsh git ca-certificates curl ripgrep unzip procps bubblewrap \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install --global pnpm@10.34.9 @openai/codex@0.171.0 \
+    && npm install --global pnpm@10.34.9 \
     && git config --system core.editor nvim
 
 COPY scripts/install-workbench-tools.sh /tmp/install-workbench-tools.sh
 RUN sh /tmp/install-workbench-tools.sh && rm /tmp/install-workbench-tools.sh \
-    && nvim --version && lazygit --version && codex --version
+    && nvim --version && lazygit --version
 
 WORKDIR /opt/workbench
 COPY --chown=node:node package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.json ./
@@ -18,6 +18,7 @@ COPY --chown=node:node scripts/build-bridge.ts scripts/build-git-broker.ts ./scr
 RUN pnpm install --frozen-lockfile && pnpm build \
     && mkdir -p /home/node/workspace /home/node/.workbench /home/node/.box-capability \
     && chown -R node:node /home/node/workspace /home/node/.workbench /home/node/.box-capability \
+    && install -d -m 755 -o node -g node /home/node/.local \
     && install -d -m 700 -o node -g node /home/node/.codex /home/node/.local/share/nvim \
     && ln -s /home/node/.workbench /home/node/.history \
     && chsh -s /usr/bin/zsh node \
@@ -27,6 +28,13 @@ COPY --chown=node:node .zshrc /home/node/.zshrc
 COPY workbench/AGENTS.md /opt/workbench/AGENTS.md
 COPY workbench/codex/ /etc/codex/
 USER node
+ENV PATH="/home/node/.local/bin:${PATH}"
+ARG CODEX_RELEASE=latest
+# Resolve the persisted release regardless of the package layout selected by an update.
+RUN bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh -s -- --release "$CODEX_RELEASE"' \
+    && ln -sfn /home/node/.codex/packages/standalone/current/codex /home/node/.local/bin/codex \
+    && codex --version
+
 ARG NVIM_CONFIG_REVISION=7a7e3830290bf2b7805de2d0a9cbfa76bee18327
 RUN ln -s /opt/workbench/AGENTS.md /home/node/.codex/AGENTS.md \
     && umask 077 \

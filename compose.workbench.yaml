@@ -12,6 +12,7 @@ services:
       - workbench-projects:/home/node/workspace
       - workbench-state:/home/node/.workbench
       - workbench-codex:/home/node/.codex
+      - workbench-codex-cli:/home/node/.codex/packages/standalone
       - workbench-git:/home/node/.config/git
       - workbench-nvim:/home/node/.local/share/nvim
     cap_drop:
@@ -25,5 +26,6 @@ volumes:
   workbench-projects:
   workbench-state:
   workbench-codex:
+  workbench-codex-cli:
   workbench-git:
   workbench-nvim:
