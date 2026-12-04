@@ -12,10 +12,13 @@ RUN sh /tmp/install-workbench-tools.sh && rm /tmp/install-workbench-tools.sh \
 
 WORKDIR /opt/workbench
 COPY --chown=node:node package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.json ./
-COPY --chown=node:node apps ./apps
+COPY --chown=node:node apps/bridge ./apps/bridge
+COPY --chown=node:node apps/git-broker ./apps/git-broker
 COPY --chown=node:node packages ./packages
 COPY --chown=node:node scripts/build-bridge.ts scripts/build-git-broker.ts ./scripts/
-RUN pnpm install --frozen-lockfile && pnpm build \
+RUN pnpm --filter @workbench/bridge... --filter @workbench/git-broker... install --frozen-lockfile \
+    && pnpm --filter @workbench/bridge build \
+    && pnpm --filter @workbench/git-broker build \
     && mkdir -p /home/node/workspace /home/node/.workbench /home/node/.box-capability \
     && chown -R node:node /home/node/workspace /home/node/.workbench /home/node/.box-capability \
     && install -d -m 755 -o node -g node /home/node/.local \
@@ -49,6 +52,6 @@ ENV PATH="/opt/workbench/apps/git-broker/bin:${PATH}" \
     WORKBENCH_SHELL=/usr/bin/zsh \
     WORKBENCH_STATE_DIR=/home/node/.workbench \
     WORKBENCH_WORKSPACE_DIR=/home/node/workspace \
-    WORKBENCH_WEB_ROOT=/opt/workbench/apps/web/dist
+    WORKBENCH_WEB_ROOT=""
 EXPOSE 3000
 CMD ["node", "apps/bridge/dist/index.js"]

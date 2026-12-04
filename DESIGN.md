@@ -19,7 +19,11 @@ also matter. Apple container framework support is outside scope.
 ```text
 Browser SPA: Preact + xterm.js
                |
-       authenticated WebSocket
+       HTTP and authenticated WebSocket
+               |
+Frontend container: Nginx serves the SPA and proxies /api
+               |
+       Compose network
                |
 Development container:
   Hono terminal bridge -> node-pty -> tmux -> shell / TUI
@@ -29,10 +33,11 @@ The bridge runs as the development user inside its development container. It has
 no Docker socket, host shell access, or GitHub credentials. The frontend owns the
 visible pane layout; tmux preserves terminal processes across browser disconnects.
 
-Serve built frontend assets and the bridge from one origin. During development,
-use Vite's proxy for backend requests and WebSockets. Publish the bridge port on
-host loopback only. Authenticate browser sessions and validate WebSocket origins
-before accepting upgrades. Loopback binding alone is not authentication.
+Serve built frontend assets and bridge routes from one origin. Compose publishes
+the frontend port on host loopback and routes bridge requests over the Compose
+network. During development, Vite proxies backend requests and WebSockets.
+Authenticate browser sessions and validate WebSocket origins before accepting
+upgrades. Loopback binding alone is not authentication.
 
 The bridge is inside the development trust boundary. Repository code can affect
 it; it must not become a credential vault or a trusted Docker controller.

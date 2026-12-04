@@ -28,7 +28,7 @@ export interface BridgeConfig {
   origin: string;
   stateDir: string;
   workspaceDir: string;
-  webRoot: string;
+  webRoot?: string;
   shell: string;
   tmuxSocket: string;
 }
@@ -123,7 +123,7 @@ export function startBridge(config: BridgeConfig) {
     shell: config.shell,
   });
 
-  app.use("/*", serveStatic({ root: config.webRoot }));
+  if (config.webRoot) app.use("/*", serveStatic({ root: config.webRoot }));
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_MESSAGE_BYTES,
