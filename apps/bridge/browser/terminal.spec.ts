@@ -5,6 +5,7 @@ import {
   rmSync,
   mkdirSync,
   existsSync,
+  copyFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -427,6 +428,69 @@ async function switchSession(page: Page, name: string) {
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
+
+test("session picker follows Codex attention to a detached terminal", async ({
+  page,
+}) => {
+  test.skip(
+    process.platform !== "linux",
+    "Agent detection reads Linux process metadata",
+  );
+  const codex = join(dir, "codex");
+  // Use a foreground process with Codex's name and title protocol without a provider login.
+  copyFileSync("/bin/bash", codex);
+  const terminal = page.locator("[data-active='true']");
+  const terminalId = (await terminal.getAttribute("data-pane-id"))!;
+  await command(
+    page,
+    `'${codex}' -c 'printf "\\033]2;\\342\\240\\213 Default\\007"; read -r'`,
+  );
+  await prefix(page, "s");
+  const row = page.getByRole("button", { name: /^Switch to Default/ });
+  await expect(row).toContainText("Codex working");
+  await page.keyboard.press("Escape");
+
+  await prefix(page, "x");
+  await expect(page.locator("[data-pane-id]")).toHaveCount(0);
+  await saved(page);
+  await createSession(page, "Other task", ".");
+  await page.reload();
+  await expect(page.locator("[data-pane-id]").getByRole("status")).toHaveText(
+    "Connected",
+  );
+
+  execFileSync("tmux", [
+    "-L",
+    tmuxSocket,
+    "select-pane",
+    "-t",
+    terminalId,
+    "-T",
+    "[ . ] Action Required | Default",
+  ]);
+  await prefix(page, "s");
+  await expect(row).toContainText("Codex needs input");
+  await page.keyboard.press("k");
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(terminal).toHaveAttribute("data-pane-id", terminalId);
+  await expect(terminal.getByRole("status")).toHaveText("Connected");
+  await expect(terminal.locator("textarea")).toBeFocused();
+
+  // Let the job exit, leaving its stale title behind in the shell.
+  await page.keyboard.press("Enter");
+  const cleared = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith("/api/agents") &&
+      response.ok() &&
+      (await response.json()).length === 0,
+  );
+  await prefix(page, "s");
+  await cleared;
+  await expect(row).not.toContainText("Codex needs input");
+  await expect(row).not.toContainText("Codex working");
+});
 
 test("session picker supports keyboard navigation, search, and creation", async ({
   page,

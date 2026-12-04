@@ -21,6 +21,8 @@ import {
   MAX_PANES,
   paneIds,
   parseLayout,
+  replace,
+  split,
   type SessionAction,
   type Direction,
   type Layout,
@@ -28,14 +30,7 @@ import {
   type WorkspaceState,
 } from "@workbench/protocol";
 import { TerminalPane, type TerminalHandle } from "./terminal-pane.js";
-import {
-  neighbor,
-  placements,
-  replace,
-  resizePane,
-  split,
-  type Rect,
-} from "./layout.js";
+import { neighbor, placements, resizePane, type Rect } from "./layout.js";
 
 interface Command {
   id: string;
@@ -377,6 +372,13 @@ function LoadedWorkbench({
         revision: revision.current,
       });
       revision.current = state.revision;
+      if (
+        action.action === "select" &&
+        state.selectedSessionId === initialState.selectedSessionId
+      ) {
+        layoutRef.current = state.layout;
+        setLayout(state.layout);
+      }
       return true;
     } catch (error) {
       onMutationError(error as Error);
@@ -701,7 +703,12 @@ function LoadedWorkbench({
       {dialog && dialog !== "commands" && dialog !== "terminals" && (
         <SessionDialog
           mode={dialog}
-          sessions={initialState.sessions}
+          sessions={initialState.sessions.map((session) =>
+            session.id === initialState.selectedSessionId && layout
+              ? { ...session, layout }
+              : session,
+          )}
+          onAuthRequired={onAuthRequired}
           selectedId={initialState.selectedSessionId}
           close={closeDialog}
           act={sessionAction}
