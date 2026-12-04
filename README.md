@@ -115,6 +115,16 @@ capabilities and no privilege escalation. It includes Zsh, Bash, Git, tmux, Neov
 lazygit, and Codex CLI, plus the Neovim configuration described below. Outbound
 network access is available; this is not an egress sandbox.
 
+### Codex status in the session picker
+
+**Ctrl-g s** shows **Codex working** or **Codex needs input** when an interactive
+Codex terminal reports activity. Selecting a waiting session focuses its
+oldest observed waiting terminal and reopens it if the layout has room. Status
+refreshes every two seconds and follows the foreground Codex process, including
+while you work in another session. Idle Codex sessions and ordinary shells have no
+status label. Keep Codex's default terminal title and animation settings for
+working status.
+
 ## Container tools
 
 New workbench terminals open in Zsh with vi editing enabled. Press **Escape**

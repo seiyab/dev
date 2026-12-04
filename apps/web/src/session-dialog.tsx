@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { WorkSession, SessionAction } from "@workbench/protocol";
+import { useQuery } from "@tanstack/preact-query";
+import {
+  MAX_PANES,
+  paneIds,
+  type WorkSession,
+  type SessionAction,
+} from "@workbench/protocol";
+import { agentsQuery, AuthenticationError } from "./api.js";
 import styles from "./session-dialog.module.css";
 
 export type SessionDialogMode =
@@ -8,6 +15,7 @@ export type SessionDialogMode =
 export function SessionDialog({
   mode,
   sessions,
+  onAuthRequired,
   selectedId,
   close,
   act,
@@ -15,6 +23,7 @@ export function SessionDialog({
 }: {
   mode: SessionDialogMode;
   sessions: WorkSession[];
+  onAuthRequired: () => void;
   selectedId: string | null;
   close: () => void;
   act: (action: SessionAction) => Promise<boolean>;
@@ -34,6 +43,16 @@ export function SessionDialog({
   );
   const [directory, setDirectory] = useState(selected?.directory ?? ".");
   const [busy, setBusy] = useState(false);
+  const agentQuery = useQuery({
+    ...agentsQuery(),
+    enabled: view === "sessions",
+    refetchInterval: view === "sessions" ? 2000 : false,
+    gcTime: 0,
+  });
+  const agents = agentQuery.isError ? [] : (agentQuery.data ?? []);
+  useEffect(() => {
+    if (agentQuery.error instanceof AuthenticationError) onAuthRequired();
+  }, [agentQuery.error, onAuthRequired]);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -187,57 +206,93 @@ export function SessionDialog({
                   .toLowerCase()
                   .includes(query.toLowerCase()),
               )
-              .map((s) => (
-                <div class={styles.row} key={s.id}>
-                  <button
-                    disabled={busy}
-                    class={styles.select}
-                    aria-current={s.id === selectedId ? "true" : undefined}
-                    onClick={() => void submit({ action: "select", id: s.id })}
-                  >
-                    <span>
-                      {s.archived ? "Reopen" : "Switch to"} {s.name}
-                      {s.id === selectedId ? " (current)" : ""}
-                    </span>
-                    <small>
-                      {s.directory}
-                      {s.archived ? " · Archived" : ""}
-                    </small>
-                  </button>
-                  <button
-                    disabled={busy}
-                    aria-label={`Rename ${s.name}`}
-                    onClick={() => {
-                      setTarget(s);
-                      setName(s.name);
-                      setView("rename-session");
-                    }}
-                  >
-                    Rename
-                  </button>
-                  {!s.archived && (
+              .map((s) => {
+                const waiting = agents
+                  .filter(
+                    (agent) =>
+                      agent.sessionId === s.id && agent.state === "needs-input",
+                  )
+                  .sort((a, b) => a.since - b.since)[0];
+                const panes = paneIds(s.layout.root);
+                const layoutFull =
+                  waiting &&
+                  panes.length >= MAX_PANES &&
+                  !panes.includes(waiting.terminalId);
+                const working = agents.some(
+                  (agent) =>
+                    agent.sessionId === s.id && agent.state === "working",
+                );
+                return (
+                  <div class={styles.row} key={s.id}>
                     <button
                       disabled={busy}
-                      aria-label={`Archive ${s.name}`}
+                      class={styles.select}
+                      aria-current={s.id === selectedId ? "true" : undefined}
                       onClick={() =>
-                        void submit({ action: "archive", id: s.id })
+                        void submit({
+                          action: "select",
+                          id: s.id,
+                          terminalId: layoutFull
+                            ? undefined
+                            : waiting?.terminalId,
+                        })
                       }
                     >
-                      Archive
+                      <span>
+                        {s.archived ? "Reopen" : "Switch to"} {s.name}
+                        {s.id === selectedId ? " (current)" : ""}
+                      </span>
+                      <small>
+                        {s.directory}
+                        {s.archived ? " · Archived" : ""}
+                        {waiting ? (
+                          <strong class={styles.attention}>
+                            {" "}
+                            · Codex needs input
+                            {layoutFull ? " (pane limit reached)" : ""}
+                          </strong>
+                        ) : working ? (
+                          " · Codex working"
+                        ) : (
+                          ""
+                        )}
+                      </small>
                     </button>
-                  )}
-                  <button
-                    disabled={busy}
-                    aria-label={`Delete ${s.name}`}
-                    onClick={() => {
-                      setTarget(s);
-                      setView("delete");
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              ))}
+                    <button
+                      disabled={busy}
+                      aria-label={`Rename ${s.name}`}
+                      onClick={() => {
+                        setTarget(s);
+                        setName(s.name);
+                        setView("rename-session");
+                      }}
+                    >
+                      Rename
+                    </button>
+                    {!s.archived && (
+                      <button
+                        disabled={busy}
+                        aria-label={`Archive ${s.name}`}
+                        onClick={() =>
+                          void submit({ action: "archive", id: s.id })
+                        }
+                      >
+                        Archive
+                      </button>
+                    )}
+                    <button
+                      disabled={busy}
+                      aria-label={`Delete ${s.name}`}
+                      onClick={() => {
+                        setTarget(s);
+                        setView("delete");
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                );
+              })}
           </div>
           <button
             ref={create}
