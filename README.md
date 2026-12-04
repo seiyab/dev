@@ -125,8 +125,9 @@ state volume across container restarts and rebuilds.
 
 The workbench image includes pinned releases of
 [Neovim 0.12.6](https://github.com/neovim/neovim/releases/tag/v0.12.6),
-[lazygit 0.66.3](https://github.com/jesseduffield/lazygit/releases/tag/v0.66.3), and
-[Codex CLI](https://github.com/openai/codex) (`@openai/codex@0.171.0`). The Neovim
+and [lazygit 0.66.3](https://github.com/jesseduffield/lazygit/releases/tag/v0.66.3).
+The image installs the latest stable Codex CLI when the install step runs,
+using the [standalone installer](https://chatgpt.com/codex/install.sh). The Neovim
 and lazygit archives are SHA-256 checked for both arm64 and amd64. Git's default
 editor inside the container is `nvim`. The Git volume preserves
 `~/.config/git` across container recreation. Git writes `git config --global`
@@ -148,6 +149,10 @@ history, and settings across container recreation. Use `codex resume` to reopen 
 saved session. The image provides box-wide Codex guidance through
 `~/.codex/AGENTS.md`. Update [workbench/AGENTS.md](workbench/AGENTS.md) and rebuild
 the image to change that guidance.
+
+To upgrade Codex, run `codex update` in a workbench browser terminal, then run
+`codex --version` to check the installed version. New Codex launches use the
+updated release. The CLI volume keeps that release across container recreation.
 
 The image also supplies a Codex permission profile under `/etc/codex`. It allows
 workspace edits and network access without command approval prompts. Sandboxed
