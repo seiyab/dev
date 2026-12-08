@@ -53,7 +53,7 @@ export function startBridge(config: BridgeConfig) {
   const tmuxConfig = resolve(config.stateDir, "tmux.conf");
   writeFileSync(
     tmuxConfig,
-    "set -g status off\nset -g prefix None\nset -g default-terminal xterm-256color\n",
+    "set -g status off\nset -g prefix None\nset -g default-terminal xterm-256color\nset -s escape-time 10\n",
     { mode: 0o600 },
   );
   const authState = createAuthState(accessKey);
