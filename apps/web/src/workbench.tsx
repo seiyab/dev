@@ -478,6 +478,15 @@ function LoadedWorkbench({
         changeMode("resize");
       },
     })),
+    {
+      id: "history",
+      label: "Open tmux pane history",
+      key: "[",
+      run: () => {
+        const id = layoutRef.current?.activeId;
+        if (id) handles.current.get(id)?.copyMode();
+      },
+    },
     { id: "zoom", label: "Toggle pane zoom", key: "z", run: zoom },
     {
       id: "close",
@@ -691,7 +700,7 @@ function LoadedWorkbench({
       >
         {notice ||
           (mode === "prefix"
-            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · z zoom · x close · d detached · s sessions · ? help · Esc cancel'
+            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · ? help · Esc cancel'
             : mode === "resize"
               ? "Resize mode · h/j/k/l move boundary · Escape finishes"
               : pending

@@ -5,6 +5,7 @@ export * from "./workspace.js";
 export type ClientMessage =
   | { type: "input"; data: string }
   | { type: "resize"; cols: number; rows: number }
+  | { type: "copy-mode" }
   | { type: "ack"; bytes: number };
 
 export type ServerMessage =
@@ -23,6 +24,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   }
   if (!value || typeof value !== "object") return null;
   const msg = value as Record<string, unknown>;
+  if (msg.type === "copy-mode") return { type: "copy-mode" };
   if (
     msg.type === "input" &&
     typeof msg.data === "string" &&

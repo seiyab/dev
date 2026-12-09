@@ -10,6 +10,7 @@ import {
 export interface TerminalHandle {
   focus: () => void;
   literalPrefix: () => void;
+  copyMode: () => void;
 }
 
 /** Owns the browser terminal and its attachment; disposal leaves the backend tmux session alive. */
@@ -85,6 +86,10 @@ export function useTerminalConnection({
     });
     handle.current = {
       focus: () => terminal.focus(),
+      copyMode: () => {
+        terminal.focus();
+        send({ type: "copy-mode" });
+      },
       literalPrefix: () => send({ type: "input", data: "\x07" }),
     };
     async function connect(wait = 0) {
@@ -197,6 +202,7 @@ export function useTerminalConnection({
   const terminalHandle = useMemo<TerminalHandle>(
     () => ({
       focus: () => handle.current?.focus(),
+      copyMode: () => handle.current?.copyMode(),
       literalPrefix: () => handle.current?.literalPrefix(),
     }),
     [],

@@ -61,6 +61,7 @@ export function registerTerminalWebSocket(
       let socket: WebSocket | undefined;
       let pending = 0;
       let paused = false;
+      let openingCopyMode = false;
       let timer: ReturnType<typeof setInterval> | undefined;
       let expiry: ReturnType<typeof setTimeout> | undefined;
       let disposed = false;
@@ -218,7 +219,22 @@ export function registerTerminalWebSocket(
           if (message.type === "input") terminal.write(message.data);
           else if (message.type === "resize")
             terminal.resize(message.cols, message.rows);
-          else {
+          else if (message.type === "copy-mode") {
+            if (openingCopyMode) return;
+            openingCopyMode = true;
+            void tmux
+              .copyMode(id)
+              .catch(() => {
+                if (!disposed)
+                  send({
+                    type: "error",
+                    message: "Could not open pane history",
+                  });
+              })
+              .finally(() => {
+                openingCopyMode = false;
+              });
+          } else {
             if (message.bytes > pending) {
               socket?.close(1008, "Invalid acknowledgement");
               cleanup();

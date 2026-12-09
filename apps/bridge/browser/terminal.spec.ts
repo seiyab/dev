@@ -99,6 +99,30 @@ test("sign in, type, resize, reload, and detach a persistent shell", async ({
   await page.screenshot({ path: testInfo.outputPath("terminal.png") });
 });
 
+test("tmux pane history is available after browser reload", async ({
+  page,
+}) => {
+  await command(
+    page,
+    "printf 'RETAINED_%s\\n' output; seq 1 200; printf 'CURRENT_%s\\n' output",
+  );
+  const rows = page.locator(".xterm-rows");
+  await expect(rows).toContainText("CURRENT_output");
+  await page.reload();
+  await expect(page.locator("[data-pane-id]").getByRole("status")).toHaveText(
+    "Connected",
+  );
+  await expect(rows).toContainText("CURRENT_output");
+  await expect(rows).not.toContainText("RETAINED_output");
+
+  await prefix(page, "[");
+  await expect(rows).toContainText(/\[0\/\d+\]/);
+  await page.keyboard.press("g");
+  await expect(rows).toContainText("RETAINED_output");
+  await page.keyboard.press("q");
+  await expect(rows).toContainText("CURRENT_output");
+});
+
 test("keyboard splits preserve independent shells, focus, resize, zoom, and saved layout", async ({
   page,
 }, testInfo) => {
