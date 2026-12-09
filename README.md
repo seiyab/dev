@@ -43,6 +43,7 @@ Press **Ctrl-g**, release it, then press a command key:
 | `"`                   | Split top/bottom                                 |
 | `h` / `j` / `k` / `l` | Focus left/down/up/right without wrapping        |
 | `H` / `J` / `K` / `L` | Move a split boundary, entering resize mode      |
+| `[`                   | Open the active pane’s tmux history              |
 | `z`                   | Zoom the active pane or restore the layout       |
 | `x`                   | Close the pane and keep its terminal             |
 | `d`                   | Open the detached-terminal picker                |
@@ -57,6 +58,12 @@ The prefix prompt shows available bindings; invalid commands are swallowed with
 visible feedback. IME composition and browser/OS shortcuts are left alone in
 normal typing mode. Losing browser focus clears the pending prefix/resize mode.
 Toolbar buttons and the command palette invoke the same actions as shortcuts.
+
+In tmux copy mode, use **Page Up**, **Page Down**, or **j/k** to navigate.
+Use **Space** to start a selection, **Enter** to copy it to a tmux buffer,
+or **q** to exit. To copy to your local clipboard, select the visible text
+with the mouse and use the browser’s copy shortcut. Retained pane history
+remains available after a browser refresh as long as the tmux pane survives.
 
 Manually closing a pane keeps its terminal running. Reopen it from **Detached
 terminals**, even after closing the last pane or reloading the browser. Exiting

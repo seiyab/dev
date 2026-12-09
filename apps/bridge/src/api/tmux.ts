@@ -13,6 +13,22 @@ export function createTmux(socket: string) {
         return false;
       }
     },
+    async copyMode(id: string) {
+      const target = `=${id}:`;
+      await run("tmux", [
+        "-L",
+        socket,
+        "set-window-option",
+        "-t",
+        target,
+        "mode-keys",
+        "vi",
+        ";",
+        "copy-mode",
+        "-t",
+        target,
+      ]);
+    },
     async kill(id: string) {
       await run("tmux", ["-L", socket, "kill-session", "-t", `=${id}`]);
     },
