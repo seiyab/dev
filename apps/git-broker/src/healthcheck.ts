@@ -1,8 +1,12 @@
+import { statSync } from "node:fs";
 import { get } from "node:http";
 
 // fetch() ignores a custom Host header on the pinned Node version. The broker
 // requires its configured Host even when the health probe connects via loopback.
 const port = Number(process.argv[2] ?? 3180);
+// A fresh installation waits without opening a publishing endpoint.
+const policy = process.argv[3];
+if (policy && !statSync(policy, { throwIfNoEntry: false })) process.exit(0);
 const request = get(
   {
     hostname: "127.0.0.1",

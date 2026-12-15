@@ -1,8 +1,8 @@
 # GitHub publishing from the workbench
 
-The optional `compose.github.yaml` overlay adds a separate Git publishing broker.
-The normal `compose.workbench.yaml` remains usable without GitHub configuration.
-It enables Git/lazygit pushes and `box gh pr create` from workbench terminals.
+Compose starts a separate Git publishing broker alongside Workbench. Until
+provisioned, the broker waits without opening a listening socket. Its health
+check accepts this idle state. Provisioning enables Git/lazygit pushes and `box gh pr create` from workbench terminals.
 
 ## Prepare the App and repository grant
 
@@ -41,7 +41,7 @@ export WORKBENCH_GITHUB_REPOSITORIES='[{"id":"OWNER/REPO","repositoryId":123456,
 Then pipe the downloaded App private key into the one-off provisioner:
 
 ```sh
-docker compose -f compose.workbench.yaml -f compose.github.yaml run --build --rm -T broker-provision < "/absolute/path/to/the-app-private-key.pem"
+docker compose run --build --rm -T broker-provision < "/absolute/path/to/the-app-private-key.pem"
 ```
 
 The shell reads that existing host file; the container receives its contents on
@@ -64,7 +64,7 @@ App key or policy. The broker's writable state stays in the separate
 `github-broker-state` volume. Named volumes consume Docker-managed storage on the
 host, but containers do not write into ordinary host directories.
 
-The provisioner lives in `compose.github.yaml` under the `provision` profile.
+The provisioner lives in `compose.yaml` under the `provision` profile.
 Explicit `run broker-provision` enables that service; normal `up` does not run it.
 Provisioning preserves an existing capability unless `--rotate` is given, and
 refuses to change the existing box identity. Each Compose project should have its
@@ -76,10 +76,12 @@ sessions and processes in that workbench share its authority.
 After successful provisioning:
 
 ```sh
-docker compose -f compose.workbench.yaml -f compose.github.yaml up --build -d
+docker compose up --build -d
 ```
 
-Starting without provisioning fails because the broker has no policy or key.
+A running broker loads its first policy automatically. Restart it after later
+policy changes. An invalid policy stops the broker while Workbench remains
+available. Check `docker compose logs git-broker` for startup errors.
 The broker's root filesystem is read-only, it has no Linux capabilities, and it
 publishes no host port. No project or workbench-state volume is shared with it.
 
@@ -144,9 +146,9 @@ Stop the broker while updating its policy and credentials, provision again throu
 stdin, then start it again:
 
 ```sh
-docker compose -f compose.workbench.yaml -f compose.github.yaml stop git-broker
-docker compose -f compose.workbench.yaml -f compose.github.yaml run --build --rm -T broker-provision < "/absolute/path/to/the-app-private-key.pem"
-docker compose -f compose.workbench.yaml -f compose.github.yaml up -d git-broker
+docker compose stop git-broker
+docker compose run --build --rm -T broker-provision < "/absolute/path/to/the-app-private-key.pem"
+docker compose up -d git-broker
 ```
 
 To invalidate a copied capability, use `broker-provision --rotate` in that same
@@ -169,11 +171,11 @@ production recovery tooling are deferred.
 
 ## Create a pull request
 
-After changing the App permissions, rebuild and start both services using your
-usual Compose project name and files:
+After changing the App permissions, rebuild and start the services using your
+usual Compose project name:
 
 ```sh
-docker compose -f compose.workbench.yaml -f compose.github.yaml up --build -d
+docker compose up --build -d
 ```
 
 Inside a workbench terminal, push the branch first, then run:

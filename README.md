@@ -7,8 +7,8 @@ See [DESIGN.md](DESIGN.md) for the agreed architecture and later milestones.
 ## Run with Docker Desktop
 
 ```sh
-docker compose -f compose.workbench.yaml up --build -d
-docker compose -f compose.workbench.yaml exec workbench cat /home/node/.workbench/access-key
+docker compose up --build -d
+docker compose exec workbench cat /home/node/.workbench/access-key
 ```
 
 Open **http://localhost:3000**, then enter the access key. The `frontend` service
@@ -112,14 +112,18 @@ filesystem; they provide organization rather than isolation. Session and layout
 edits share revision checks, so conflicting edits from another browser require reload.
 
 ```sh
-docker compose -f compose.workbench.yaml down
+docker compose down
 ```
 
 This preserves the project, workbench state, Codex, Git, and Neovim data volumes. Do not add `--volumes`
 unless you intend to delete that data.
 
-The prototype uses separate volumes and configuration from the original
-`compose.yaml`. It does not mount your host projects, SSH agent, agent
+When upgrading from the separate Workbench Compose files, keep the same Compose
+project name (by default, the directory name) to reuse all Workbench and GitHub
+volumes. If the old `mise` and `git` services are running, stop them with
+`docker compose down` before updating. Their volumes are separate.
+
+Workbench does not mount your host projects, SSH agent, agent
 credentials, or Docker socket. It runs as a non-root user with dropped Linux
 capabilities and no privilege escalation. It includes Zsh, Bash, Git, tmux, Neovim,
 lazygit, and Codex CLI, plus the Neovim configuration described below. Outbound
@@ -159,7 +163,7 @@ plugins on first launch; allow network access while that completes. Language
 servers and other external tools are managed by the configuration's Mason setup.
 The Neovim data volume preserves lazy.nvim, its installed plugins, and Mason
 downloads across container recreation. The image supplies the Neovim configuration.
-To use a different config commit, rebuild with `docker compose -f compose.workbench.yaml build
+To use a different config commit, rebuild with `docker compose build
 --build-arg NVIM_CONFIG_REVISION=<commit>`, then start the updated image.
 
 After rebuilding the image, run `nvim`, `lazygit`, or `codex` from a workbench
@@ -203,11 +207,10 @@ to create a new namespace`, rebuild and recreate the workbench with the
 namespace compatibility override:
 
 ```sh
-docker compose -f compose.workbench.yaml -f compose.workbench.userns.yaml up --build -d
+WORKBENCH_SECCOMP=unconfined docker compose up --build -d
 ```
 
-Include `-f compose.github.yaml` if you already use GitHub publishing. The
-override disables Docker's outer seccomp filter for the workbench service.
+The default is `WORKBENCH_SECCOMP=builtin`. The override disables Docker's outer seccomp filter for the workbench service.
 AppArmor stays active where enabled, and Codex retains its inner sandbox. The
 workbench runs as a non-root user with capabilities dropped and
 `no-new-privileges`. If namespace creation still fails, check whether the Docker
@@ -216,6 +219,7 @@ before changing the AppArmor profile.
 
 ## Git publishing
 
+The Git broker starts automatically. You can use Workbench without provisioning it.
 Use [GitHub publishing setup](apps/git-broker/GITHUB.md) to enable scoped pushes
 to selected public repositories through a separate GitHub App broker. Provisioning
 and startup run through Docker Compose; the App key enters through stdin and

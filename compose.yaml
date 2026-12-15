@@ -1,60 +1,118 @@
-x-references:
-  post-start: 
-    - &chown
-      command: |
-        chown -R user:user /home/user/projects && \
-        chown -R user:user /home/user/.history && \
-        echo "done" 
-      user: root
-      privileged: true
-
 services:
-  mise:
+  frontend:
     build:
       context: .
-      dockerfile: Dockerfile.mise
-    volumes:
-      - projects:/home/user/projects
-      - config:/home/user/.config
-      - history:/home/user/.history
-      - mise:/home/user/mise
-      - lazy:/home/user/.local/share/nvim/lazy
-      - codex:/home/user/.codex
-      - ./scripts:/scripts
-      - ./share:/home/user/share
-    user: user
-    command: tail -f /dev/null
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - workbench
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
     security_opt:
-    - seccomp=unconfined
-    post_start:
-    - command: /scripts/own-user.sh /home/user/projects /home/user/.history /home/user/.config /home/user/.codex
-      user: root
-      privileged: true
-    - command: /scripts/own-user.sh /home/user/mise /home/user/.local/share/nvim/lazy
-      user: root
-      privileged: true
-  git:
+      - no-new-privileges:true
+  workbench:
     build:
       context: .
-      dockerfile: Dockerfile.mise
-    volumes:
-      - projects:/home/user/projects
-      - ${SSH_AUTH_SOCK}:/tmp/ssh-agent.sock
-      - ./scripts:/scripts
-    user: user
-    command: tail -f /dev/null
-    post_start:
-    - command: /scripts/own-user.sh /tmp/ssh-agent.sock
-      user: root
-      privileged: true
-    - command: /scripts/git-config.sh
+      dockerfile: Dockerfile.workbench
+    init: true
     environment:
-      SSH_AUTH_SOCK: /tmp/ssh-agent.sock
-      DEV_ENV: git
+      BOX_BROKER_URL: http://git-broker:3180
+      BOX_CAPABILITY_FILE: /home/node/.box-capability/box-capability
+      WORKBENCH_ORIGIN: http://localhost:3000
+    volumes:
+      - workbench-projects:/home/node/workspace
+      - workbench-state:/home/node/.workbench
+      - workbench-codex:/home/node/.codex
+      - workbench-codex-cli:/home/node/.codex/packages/standalone
+      - workbench-git:/home/node/.config/git
+      - workbench-nvim:/home/node/.local/share/nvim
+      - github-box-capability:/home/node/.box-capability:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=${WORKBENCH_SECCOMP:-builtin}
+    networks:
+      - default
+      - box-broker
+    pids_limit: 256
+    mem_limit: 2g
+
+  git-broker:
+    build:
+      context: .
+      dockerfile: Dockerfile.git-broker
+    init: true
+    volumes:
+      - github-broker-state:/home/node/.git-broker
+      - github-broker-credentials:/home/node/.broker-credentials:ro
+      - github-box-capability:/home/node/.box-capability:ro
+    networks:
+      - box-broker
+      - github-egress
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          /opt/broker/healthcheck.js,
+          "3180",
+          /home/node/.broker-credentials/policy.json,
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  broker-provision:
+    profiles: [provision]
+    build:
+      context: .
+      dockerfile: Dockerfile.git-broker
+    entrypoint: [node, /opt/broker/provision-container.js]
+    command: []
+    init: true
+    stdin_open: true
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    environment:
+      BOX_ID: ${WORKBENCH_BOX_ID:-local}
+      GITHUB_APP_ID: ${WORKBENCH_GITHUB_APP_ID:-}
+      GITHUB_REPOSITORIES: ${WORKBENCH_GITHUB_REPOSITORIES:-[]}
+    volumes:
+      - github-broker-credentials:/home/node/.broker-credentials
+      - github-box-capability:/home/node/.box-capability
+
 volumes:
-  projects:
-  history:
-  mise:
-  lazy:
-  config:
-  codex:
+  workbench-projects:
+  workbench-state:
+  workbench-codex:
+  workbench-codex-cli:
+  workbench-git:
+  workbench-nvim:
+  github-broker-state:
+  github-broker-credentials:
+  github-box-capability:
+
+networks:
+  box-broker:
+    internal: true
+  github-egress:

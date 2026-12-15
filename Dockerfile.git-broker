@@ -17,4 +17,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 WORKDIR /opt/broker
 COPY --from=build /opt/workbench/apps/git-broker/dist ./
 USER node
-CMD ["node", "index.js", "/home/node/.broker-credentials/policy.json"]
+CMD ["node", "index.js", "/home/node/.broker-credentials/policy.json", "--wait-for-policy"]
