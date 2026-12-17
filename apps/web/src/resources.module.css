@@ -1,0 +1,52 @@
+.bar,
+.actions,
+.inspector header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar {
+  padding: 5px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bar button,
+.actions button,
+.inspector header button {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.bar a,
+.actions a {
+  color: var(--accent);
+  font-size: 13px;
+}
+.inspector {
+  width: min(680px, 90vw);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  padding: 20px;
+}
+.inspector::backdrop {
+  background: var(--backdrop);
+}
+.inspector header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.inspector section {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+.inspector code {
+  color: var(--muted);
+}
+.actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}

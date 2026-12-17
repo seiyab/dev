@@ -1,3 +1,4 @@
+import { Resources } from "./resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
@@ -38,7 +39,7 @@ interface Command {
   key: string;
   run: () => void;
 }
-type DialogKind = "commands" | "terminals" | SessionDialogMode;
+type DialogKind = "resources" | "commands" | "terminals" | SessionDialogMode;
 function Picker({
   kind,
   commands,
@@ -415,6 +416,12 @@ function LoadedWorkbench({
   }
   const commands: Command[] = [
     {
+      id: "resources",
+      label: "Resource Inspector",
+      key: "i",
+      run: () => openPicker("resources"),
+    },
+    {
       id: "sessions",
       label: "Switch / manage sessions",
       key: "s",
@@ -617,6 +624,21 @@ function LoadedWorkbench({
           </button>
         </div>
       </div>
+      <Resources
+        sessionId={initialState.selectedSessionId}
+        terminals={resources}
+        open={dialog === "resources"}
+        inspect={() => openPicker("resources")}
+        close={closeDialog}
+        onAuthRequired={onAuthRequired}
+        focus={(id) => {
+          closeDialog();
+          if (paneIds(layoutRef.current?.root ?? null).includes(id)) focus(id);
+          else if (paneIds(layoutRef.current?.root ?? null).length >= MAX_PANES)
+            setNotice("Close a pane to reopen this terminal.");
+          else insert(id, "x");
+        }}
+      />
       <div class={styles.canvas}>
         {positions
           .filter((p) => p.node.type === "terminal")
@@ -700,7 +722,7 @@ function LoadedWorkbench({
       >
         {notice ||
           (mode === "prefix"
-            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · ? help · Esc cancel'
+            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · i resources · ? help · Esc cancel'
             : mode === "resize"
               ? "Resize mode · h/j/k/l move boundary · Escape finishes"
               : pending
@@ -709,21 +731,24 @@ function LoadedWorkbench({
                   ? "Layout saved · Zoomed · Ctrl-g z to restore"
                   : "Layout saved · Ctrl-g ? for commands")}
       </div>
-      {dialog && dialog !== "commands" && dialog !== "terminals" && (
-        <SessionDialog
-          mode={dialog}
-          sessions={initialState.sessions.map((session) =>
-            session.id === initialState.selectedSessionId && layout
-              ? { ...session, layout }
-              : session,
-          )}
-          onAuthRequired={onAuthRequired}
-          selectedId={initialState.selectedSessionId}
-          close={closeDialog}
-          act={sessionAction}
-          notice={notice}
-        />
-      )}
+      {dialog &&
+        dialog !== "resources" &&
+        dialog !== "commands" &&
+        dialog !== "terminals" && (
+          <SessionDialog
+            mode={dialog}
+            sessions={initialState.sessions.map((session) =>
+              session.id === initialState.selectedSessionId && layout
+                ? { ...session, layout }
+                : session,
+            )}
+            onAuthRequired={onAuthRequired}
+            selectedId={initialState.selectedSessionId}
+            close={closeDialog}
+            act={sessionAction}
+            notice={notice}
+          />
+        )}
       {(dialog === "commands" || dialog === "terminals") && (
         <Picker
           kind={dialog}

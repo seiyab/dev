@@ -6,6 +6,7 @@ import {
   mkdirSync,
   existsSync,
   copyFileSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -24,6 +25,7 @@ test.beforeEach(async ({ page }) => {
   bridge = startBridge({
     hostname: "127.0.0.1",
     port: 3173,
+    forwardPort: 3174,
     origin: "http://127.0.0.1:3173",
     stateDir: dir,
     workspaceDir: dir,
@@ -717,4 +719,75 @@ test("switching sessions waits for queued layout saves", async ({ page }) => {
   } finally {
     release();
   }
+});
+
+test("inspect and forward a detached terminal service", async ({ page }) => {
+  writeFileSync(
+    join(dir, "service.mjs"),
+    `
+ import {createServer} from "node:http";
+ import {WebSocketServer} from "${import.meta.resolve("ws")}";
+ const server=createServer((req,res)=>{
+   res.setHeader("Set-Cookie","upstream=value");
+   res.end(req.headers.cookie || "No cookies");
+ });
+ const ws=new WebSocketServer({server});
+ ws.on("connection",client=>client.send("ready"));
+ server.listen(3175,"127.0.0.1");
+ `,
+  );
+  await command(page, "node service.mjs");
+  const bar = page.getByRole("region", { name: "Session resources" });
+  await expect(bar).toContainText(":3175", { timeout: 9000 });
+  await prefix(page, "x");
+  await bar.getByText(/3175/).click();
+  const inspector = page.getByRole("dialog", { name: "Resource Inspector" });
+  await expect(inspector).toContainText("127.0.0.1:3175");
+  const popup = page.waitForEvent("popup");
+  await inspector.getByText("Open as HTTP").click();
+  const tab = await popup;
+  await expect(tab.locator("body")).toContainText("No cookies");
+  const url = tab.url();
+  expect(await tab.evaluate(() => document.cookie)).toBe("");
+  await tab.evaluate(() => {
+    document.cookie = "client=test";
+  });
+  await tab.reload();
+  await expect(tab.locator("body")).toContainText("No cookies");
+  expect(
+    await tab.evaluate(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          const socket = new WebSocket("ws://" + location.host + "/hot");
+          socket.onmessage = (e) => {
+            resolve(e.data);
+            socket.close();
+          };
+          socket.onerror = () => reject(new Error("WebSocket failed"));
+        }),
+    ),
+  ).toBe("ready");
+  await inspector.getByText(/Focus terminal/).click();
+  await expect(page.locator("[data-pane-id]")).toHaveCount(1);
+  await saved(page);
+  await page.reload();
+  await expect(bar.getByRole("link")).toHaveAttribute("href", url.slice(0, -1));
+  await prefix(page, "i");
+  await inspector.getByText("Stop forwarding").click();
+  await expect(inspector.getByText("Open as HTTP")).toBeVisible();
+  expect((await tab.reload())?.status()).toBe(403);
+  const reopened = page.waitForEvent("popup");
+  await inspector.getByText("Open as HTTP").click();
+  const next = await reopened;
+  await expect(next.locator("body")).toContainText("No cookies");
+  expect(next.url()).not.toBe(url);
+  await inspector.getByText("Close").click();
+  await page.locator("[data-active='true'] .xterm-helper-textarea").focus();
+  await page.keyboard.press("Control+c");
+  await command(page, "node service.mjs");
+  await expect(bar.getByRole("link")).toHaveCount(0, { timeout: 9000 });
+  await expect(bar).toContainText(":3175", { timeout: 9000 });
+  expect((await next.reload())?.status()).toBe(403);
+  await next.close();
+  await tab.close();
 });

@@ -132,3 +132,18 @@ export function split(
     second: leaf,
   })!;
 }
+
+export interface PortForward {
+  id: string;
+  url: string;
+}
+export interface ServiceListener {
+  id: string;
+  sessionId: string;
+  terminalId: string;
+  processName: string;
+  address: string;
+  port: number;
+  canForward: boolean;
+  forward?: PortForward;
+}

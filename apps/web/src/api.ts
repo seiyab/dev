@@ -2,6 +2,7 @@ import { ecq } from "@seiyab/ecq";
 import { mutationOptions } from "@tanstack/preact-query";
 import type {
   AgentStatus,
+  ServiceListener,
   Layout,
   SessionAction,
   TerminalResource,
@@ -27,6 +28,11 @@ export async function request<T>(
 export const workspaceQuery = ecq.query(
   () => request<WorkspaceState>("/api/workspace"),
   { key: "workspace" },
+);
+
+export const resourcesQuery = ecq.query(
+  () => request<{ listeners: ServiceListener[] }>("/api/resources"),
+  { key: "resources" },
 );
 
 export const agentsQuery = ecq.query(

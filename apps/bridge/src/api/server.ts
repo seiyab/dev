@@ -1,3 +1,4 @@
+import { registerForwards } from "./forwards.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -25,6 +26,7 @@ import { registerTerminalWebSocket } from "./routes/terminal/index.js";
 export interface BridgeConfig {
   hostname: string;
   port: number;
+  forwardPort?: number;
   origin: string;
   stateDir: string;
   workspaceDir: string;
@@ -103,6 +105,13 @@ export function startBridge(config: BridgeConfig) {
   registerGetSession(app, { terminalState });
   registerGetWorkspace(app, { workspace });
   app.get("/api/agents", async (c) => c.json(await agents.get()));
+  const closeForwards = registerForwards(
+    app,
+    tmux.socket,
+    () => workspace.get().terminals,
+    config.hostname,
+    config.forwardPort,
+  );
   registerUpdateSessions(app, {
     workspace,
     terminalState,
@@ -139,6 +148,7 @@ export function startBridge(config: BridgeConfig) {
     server,
     close: async () => {
       agents.close();
+      closeForwards();
       for (const detach of terminalState.controllers.values()) detach();
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolveClose) =>
