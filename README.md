@@ -47,6 +47,7 @@ Press **Ctrl-g**, release it, then press a command key:
 | `z`                   | Zoom the active pane or restore the layout       |
 | `x`                   | Close the pane and keep its terminal             |
 | `d`                   | Open the detached-terminal picker                |
+| `i`                   | Inspect session resources                        |
 | `s`                   | Switch or manage work sessions                   |
 | `p` / `?`             | Open the command palette and binding help        |
 | `Ctrl-g`              | Send a literal Ctrl-g to the focused application |
@@ -128,6 +129,25 @@ credentials, or Docker socket. It runs as a non-root user with dropped Linux
 capabilities and no privilege escalation. It includes Zsh, Bash, Git, tmux, Neovim,
 lazygit, and Codex CLI, plus the Neovim configuration described below. Outbound
 network access is available; this is not an egress sandbox.
+
+### Running services
+
+The Resource Bar shows TCP listeners discovered under the current session’s
+tmux shells on Linux, including detached terminals. Press **Ctrl-g i** to
+focus a service’s terminal or copy its container address. Untraceable processes
+such as detached daemons may be missing.
+
+For a web server, choose **Open as HTTP**. Workbench opens a unique
+`http://<random>.localhost:41001` address. Compose publishes this gateway
+only on host loopback. Treat the URL as private. The forward supports WebSocket
+upgrades and strips cookies in both directions. Use it for cookie-free apps
+that accept subdomains of localhost. Only select HTTP for a known web server.
+Other TCP services such as PostgreSQL are discoverable for use inside the box.
+
+The URL survives reloads, idle time and session switches while the same
+listener runs. **Stop forwarding** leaves the server running. Stopping the
+server, deleting its session or restarting the bridge invalidates the URL.
+Outside Compose, set `WORKBENCH_FORWARD_PORT=0` to disable the gateway.
 
 ### Codex status in the session picker
 
