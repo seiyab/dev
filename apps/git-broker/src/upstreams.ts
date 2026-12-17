@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import type { BrokerConfig } from "./config.js";
 import { brokerGit, type BrokerGit } from "./git.js";
-import { GitHubApp } from "./github.js";
+import { GitHubApp, GitHubPat } from "./github.js";
 import {
   type PullRequestRequest,
   isRepositoryId,
@@ -10,9 +10,14 @@ import {
 } from "./protocol.js";
 
 export async function createUpstreams(config: BrokerConfig) {
-  const app = config.githubApp
-    ? new GitHubApp(config.githubApp.appId, config.githubApp.privateKeyFile)
-    : undefined;
+  if (config.githubApp && config.githubTokenFile !== undefined)
+    throw new Error("Configure only one GitHub credential");
+  const client =
+    config.githubTokenFile !== undefined
+      ? new GitHubPat(config.githubTokenFile)
+      : config.githubApp
+        ? new GitHubApp(config.githubApp.appId, config.githubApp.privateKeyFile)
+        : undefined;
   const repositories = new Map<
     string,
     {
@@ -35,12 +40,14 @@ export async function createUpstreams(config: BrokerConfig) {
     let git = localGit;
     if (repository.github) {
       if (
-        !app ||
+        !client ||
         repository.upstream !== undefined ||
         !Number.isSafeInteger(repository.github.repositoryId) ||
         repository.github.repositoryId < 1 ||
-        !Number.isSafeInteger(repository.github.installationId) ||
-        repository.github.installationId < 1 ||
+        (client instanceof GitHubPat
+          ? repository.github.installationId !== undefined
+          : !Number.isSafeInteger(repository.github.installationId) ||
+            (repository.github.installationId ?? 0) < 1) ||
         (repository.github.baseBranches !== undefined &&
           !validBaseBranches(repository.github.baseBranches))
       )
@@ -49,12 +56,12 @@ export async function createUpstreams(config: BrokerConfig) {
       url = `https://github.com/${repository.id}.git`;
       git = brokerGit(config.stateDir, {
         url,
-        token: () => app.token(identity),
-        invalidate: () => app.invalidate(identity),
+        token: () => client.token(identity),
+        invalidate: () => client.invalidate(identity),
       });
     } else {
       if (
-        app ||
+        client ||
         typeof repository.upstream !== "string" ||
         !isAbsolute(repository.upstream)
       )
@@ -76,9 +83,9 @@ export async function createUpstreams(config: BrokerConfig) {
       url,
       git,
       createPullRequest:
-        repository.github && app
+        repository.github && client
           ? (request) =>
-              app.createPullRequest(
+              client.createPullRequest(
                 { id: repository.id, ...repository.github! },
                 request,
               )

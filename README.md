@@ -241,12 +241,12 @@ before changing the AppArmor profile.
 
 The Git broker starts automatically. You can use Workbench without provisioning it.
 Use [GitHub publishing setup](apps/git-broker/GITHUB.md) to enable scoped pushes
-to selected public repositories through a separate GitHub App broker. Provisioning
-and startup run through Docker Compose; the App key enters through stdin and
+to selected public repositories through a separate broker using a GitHub App or fine-grained token. Provisioning
+and startup run through Docker Compose; the credential enters through stdin and
 provisioning outputs stay in separate Docker-managed named volumes. No writable
 host bind mounts or host Node, pnpm, Git, or build toolchains are required. The default workbench still starts without GitHub credentials.
 Use `box gh pr create --title "Describe the change" --body-file ./pr-description.md`
-after pushing an owned branch. See the setup guide for App permissions and base-branch policy.
+after pushing an owned branch. See the setup guide for GitHub permissions and base-branch policy.
 
 An optional [local prototype for contributors](apps/git-broker/README.md) exercises
 Git and lazygit against a test upstream without GitHub credentials. Its pnpm

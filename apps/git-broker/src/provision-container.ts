@@ -6,7 +6,7 @@ if (options.length > 1 || (options.length === 1 && options[0] !== "--rotate"))
   throw new Error("Usage: provision-container.js [--rotate]");
 if (process.stdin.isTTY)
   throw new Error(
-    "Redirect the App private key into stdin with docker compose run -T",
+    "Redirect the GitHub credential into stdin with docker compose run -T",
   );
 try {
   const result = await provisionFromStdin(

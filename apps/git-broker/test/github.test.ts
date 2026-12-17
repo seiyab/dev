@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GitHubApp } from "../src/github.js";
+import { GitHubApp, GitHubPat } from "../src/github.js";
 import { brokerGit, type GitRunner } from "../src/git.js";
 import { Readable } from "node:stream";
 import { provisionFromStdin } from "../src/provision-stdin.js";
@@ -518,6 +518,94 @@ test("PR creation uses a separate narrow token, defaults the base, and reuses op
       false,
     );
     assert.equal(creates, 2);
+  } finally {
+    await f.close();
+  }
+});
+
+test("PAT provisioning isolates the credential and validates grants for Git and PRs", async () => {
+  const f = await fixture();
+  try {
+    const outputs = {
+      credentialsDir: join(f.directory, "credentials"),
+      capabilityDir: join(f.directory, "capability"),
+    };
+    const grant = { id: repository.id, repositoryId: 7 };
+    const env = {
+      GITHUB_AUTH: "token",
+      GITHUB_REPOSITORIES: JSON.stringify([grant]),
+    };
+    const pat = "github_pat_" + "a".repeat(80);
+    const run = (value: string, settings = env) =>
+      provisionFromStdin(settings, Readable.from([value]), outputs);
+    await assert.rejects(run(token), /fine-grained/);
+    await assert.rejects(run(pat + "\nextra"), /fine-grained/);
+    await assert.rejects(
+      run(pat, { ...env, GITHUB_REPOSITORIES: JSON.stringify([repository]) }),
+      /Invalid provisioning/,
+    );
+    await run(pat + "\n");
+    const file = join(outputs.credentialsDir, "github-token");
+    const policy = JSON.parse(
+      await readFile(join(outputs.credentialsDir, "policy.json"), "utf8"),
+    );
+    assert.equal(policy.githubApp, undefined);
+    assert.equal(
+      policy.githubTokenFile,
+      "/home/node/.broker-credentials/github-token",
+    );
+    assert.ok(!JSON.stringify(policy).includes(pat));
+    assert.equal((await stat(file)).mode & 0o777, 0o400);
+    policy.githubTokenFile = file;
+    assert.ok((await createUpstreams(policy)).has(grant.id));
+    await assert.rejects(
+      createUpstreams({ ...policy, githubApp: {} }),
+      /only one/,
+    );
+    let privateRepo = false;
+    const client = new GitHubPat(file, async (input, init) => {
+      assert.equal(
+        new Headers(init?.headers).get("authorization"),
+        "Bearer " + pat,
+      );
+      const path = new URL(String(input)).pathname;
+      if (path === "/repositories/7")
+        return Response.json({
+          id: 7,
+          full_name: grant.id,
+          private: privateRepo,
+          default_branch: "main",
+        });
+      assert.equal(path, "/repos/demo/repo/pulls");
+      return Response.json(
+        init?.method === "GET"
+          ? []
+          : { number: 1, html_url: "https://github.com/demo/repo/pull/1" },
+      );
+    });
+    assert.equal(await client.token(grant), pat);
+    const request = {
+      head: "box/local/topic",
+      title: "Change",
+      body: "Details",
+      draft: false,
+    };
+    assert.ok((await client.createPullRequest(grant, request)).created);
+    await assert.rejects(
+      client.createPullRequest(grant, { ...request, base: "release" }),
+      /not allowed/,
+    );
+    privateRepo = true;
+    await assert.rejects(client.token(grant), /private/);
+    await assert.rejects(client.createPullRequest(grant, request), /private/);
+    provisionGitHubBroker(
+      { boxId: "local", appId: "123", repositories: [repository] },
+      Buffer.from(pem),
+      outputs,
+    );
+    assert.ok(
+      !(await readdir(outputs.credentialsDir)).includes("github-token"),
+    );
   } finally {
     await f.close();
   }

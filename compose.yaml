@@ -97,6 +97,7 @@ services:
     mem_limit: 256m
     environment:
       BOX_ID: ${WORKBENCH_BOX_ID:-local}
+      GITHUB_AUTH: ${WORKBENCH_GITHUB_AUTH:-app}
       GITHUB_APP_ID: ${WORKBENCH_GITHUB_APP_ID:-}
       GITHUB_REPOSITORIES: ${WORKBENCH_GITHUB_REPOSITORIES:-[]}
     volumes:

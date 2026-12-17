@@ -4,10 +4,12 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { parsePat } from "./github.js";
 import type { BrokerConfig } from "./config.js";
 import { isRepositoryId, validBaseBranches } from "./protocol.js";
 
@@ -15,11 +17,12 @@ export const BROKER_CREDENTIALS_DIR = "/home/node/.broker-credentials";
 export const BOX_CAPABILITY_DIR = "/home/node/.box-capability";
 export interface ProvisionInput {
   boxId: string;
-  appId: string;
+  auth?: string;
+  appId?: string;
   repositories: {
     id: string;
     repositoryId: number;
-    installationId: number;
+    installationId?: number;
     baseBranches?: string[];
   }[];
 }
@@ -30,16 +33,20 @@ export interface ProvisionOutputs {
 
 export function provisionGitHubBroker(
   input: ProvisionInput,
-  privateKey: Buffer,
+  credential: Buffer,
   outputs: ProvisionOutputs,
   rotate = false,
 ) {
+  const pat = input?.auth === "token";
   if (
     !input ||
     typeof input.boxId !== "string" ||
     !/^[a-z0-9][a-z0-9-]{0,31}$/.test(input.boxId) ||
-    !["string", "number"].includes(typeof input.appId) ||
-    !/^[a-zA-Z0-9_.-]{1,100}$/.test(String(input.appId)) ||
+    (pat
+      ? !!input.appId
+      : (input.auth !== undefined && input.auth !== "app") ||
+        !["string", "number"].includes(typeof input.appId) ||
+        !/^[a-zA-Z0-9_.-]{1,100}$/.test(String(input.appId))) ||
     !Array.isArray(input.repositories) ||
     input.repositories.some(
       (r) =>
@@ -47,8 +54,10 @@ export function provisionGitHubBroker(
         !isRepositoryId(r.id) ||
         !Number.isSafeInteger(r.repositoryId) ||
         r.repositoryId < 1 ||
-        !Number.isSafeInteger(r.installationId) ||
-        r.installationId < 1 ||
+        (pat
+          ? r.installationId !== undefined
+          : !Number.isSafeInteger(r.installationId) ||
+            (r.installationId ?? 0) < 1) ||
         (r.baseBranches !== undefined && !validBaseBranches(r.baseBranches)),
     ) ||
     new Set(input.repositories.map((r) => r.id)).size !==
@@ -57,15 +66,19 @@ export function provisionGitHubBroker(
       input.repositories.length
   )
     throw new Error(
-      "Invalid provisioning input: supply a box ID, App ID, and explicit repository/installation IDs",
+      "Invalid provisioning input: check box ID, authentication mode, and repository grants",
     );
-  try {
-    if (createPrivateKey(privateKey).asymmetricKeyType !== "rsa")
-      throw new Error();
-  } catch {
-    throw new Error(
-      "Expected an unencrypted GitHub App RSA private key on stdin",
-    );
+  if (pat) {
+    parsePat(credential);
+  } else {
+    try {
+      if (createPrivateKey(credential).asymmetricKeyType !== "rsa")
+        throw new Error();
+    } catch {
+      throw new Error(
+        "Expected an unencrypted GitHub App RSA private key on stdin",
+      );
+    }
   }
   const credentialsDir = resolve(outputs.credentialsDir);
   const capabilityDir = resolve(outputs.capabilityDir);
@@ -116,10 +129,14 @@ export function provisionGitHubBroker(
     allowedHost: "git-broker:3180",
     port: 3180,
     stateDir: "/home/node/.git-broker",
-    githubApp: {
-      appId: String(input.appId),
-      privateKeyFile: join(BROKER_CREDENTIALS_DIR, "github-app.pem"),
-    },
+    ...(pat
+      ? { githubTokenFile: join(BROKER_CREDENTIALS_DIR, "github-token") }
+      : {
+          githubApp: {
+            appId: String(input.appId),
+            privateKeyFile: join(BROKER_CREDENTIALS_DIR, "github-app.pem"),
+          },
+        }),
     repositories: input.repositories.map((r) => ({
       id: r.id,
       github: {
@@ -146,12 +163,15 @@ export function provisionGitHubBroker(
     writeFileSync(temporary, content, { mode: 0o400, flag: "wx", flush: true });
     renameSync(temporary, join(directory, name));
   }
-  replace(credentialsDir, "github-app.pem", privateKey);
+  replace(credentialsDir, pat ? "github-token" : "github-app.pem", credential);
   replace(capabilityDir, "box-capability", capability + "\n");
   replace(
     credentialsDir,
     "policy.json",
     JSON.stringify(policy, null, 2) + "\n",
   );
+  rmSync(join(credentialsDir, pat ? "github-app.pem" : "github-token"), {
+    force: true,
+  });
   return { boxId: input.boxId };
 }
