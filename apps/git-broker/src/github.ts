@@ -7,7 +7,7 @@ import { BrokerError } from "./protocol.js";
 type GitHubRepository = {
   id: string;
   repositoryId: number;
-  installationId: number;
+  installationId?: number;
   baseBranches?: string[];
 };
 interface Token {
@@ -15,39 +15,12 @@ interface Token {
   expiresAt: number;
 }
 
-/** App keys, JWTs and installation tokens stay inside the broker trust boundary. */
-export class GitHubApp {
-  private readonly key;
-  private readonly cache = new Map<string, Promise<Token>>();
-  constructor(
-    private readonly appId: string,
-    privateKeyFile: string,
-    private readonly fetcher: typeof fetch = fetch,
-    private readonly now: () => number = Date.now,
-  ) {
-    if (
-      typeof appId !== "string" ||
-      !/^[a-zA-Z0-9_.-]{1,100}$/.test(appId) ||
-      typeof privateKeyFile !== "string" ||
-      !isAbsolute(privateKeyFile)
-    )
-      throw new Error("Invalid GitHub App configuration");
-    this.key = createPrivateKey(readFileSync(privateKeyFile));
-    if (this.key.asymmetricKeyType !== "rsa")
-      throw new Error("GitHub App key must be an RSA private key");
-  }
-  private jwt() {
-    const now = Math.floor(this.now() / 1000);
-    const encode = (value: unknown) =>
-      Buffer.from(JSON.stringify(value)).toString("base64url");
-    const payload = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 60, exp: now + 540, iss: this.appId })}`;
-    return (
-      payload +
-      "." +
-      sign("RSA-SHA256", Buffer.from(payload), this.key).toString("base64url")
-    );
-  }
-  private async api(path: string, authorization: string, body?: unknown) {
+abstract class GitHubClient {
+  constructor(private readonly fetcher: typeof fetch) {}
+  protected abstract pullRequestToken(
+    repository: GitHubRepository,
+  ): Promise<string>;
+  protected async api(path: string, authorization: string, body?: unknown) {
     let response: Response;
     try {
       response = await this.fetcher(`https://api.github.com${path}`, {
@@ -65,56 +38,25 @@ export class GitHubApp {
       });
     } catch {
       throw new BrokerError(
-        "GitHub App request failed; check broker connectivity and App configuration",
+        "GitHub request failed; check broker connectivity and credentials",
         502,
       );
     }
     if (!response.ok)
       throw new BrokerError(
-        `GitHub App request denied (${response.status}); check installation access and Contents / Pull requests permissions`,
+        `GitHub request denied (${response.status}); check repository access and Contents / Pull requests permissions`,
         502,
       );
     try {
       return await response.json();
     } catch {
-      throw new BrokerError("Invalid GitHub App response", 502);
+      throw new BrokerError("Invalid GitHub response", 502);
     }
   }
-  private async mint(
-    repository: GitHubRepository,
-    pullRequests = false,
-  ): Promise<Token> {
-    const permission = pullRequests ? "pull_requests" : "contents";
-    const result = await this.api(
-      `/app/installations/${repository.installationId}/access_tokens`,
-      this.jwt(),
-      {
-        repository_ids: [repository.repositoryId],
-        permissions: { [permission]: "write" },
-      },
-    );
-    const expiresAt = Date.parse(result?.expires_at);
-    if (
-      !result ||
-      typeof result.token !== "string" ||
-      !/^[\x21-\x7e]{20,8192}$/.test(result.token) ||
-      !Number.isFinite(expiresAt) ||
-      expiresAt <= this.now() + 120_000 ||
-      expiresAt > this.now() + 7_200_000 ||
-      result.permissions?.[permission] !== "write" ||
-      (result.permissions.metadata !== undefined &&
-        result.permissions.metadata !== "read") ||
-      Object.keys(result.permissions).some(
-        (p) => ![permission, "metadata"].includes(p),
-      )
-    )
-      throw new BrokerError(
-        "GitHub returned an invalid or overly broad installation token",
-        502,
-      );
+  protected async verify(repository: GitHubRepository, token: string) {
     const info = await this.api(
       `/repositories/${repository.repositoryId}`,
-      result.token,
+      token,
     );
     if (
       info?.id !== repository.repositoryId ||
@@ -125,14 +67,14 @@ export class GitHubApp {
         "GitHub repository identity does not match its grant, or the repository is private",
         403,
       );
-    return { token: result.token, expiresAt };
+    return info;
   }
   async createPullRequest(
     repository: GitHubRepository,
     request: PullRequestRequest,
   ) {
-    // PR authority is minted separately; Git transport tokens remain Contents-only.
-    const { token } = await this.mint(repository, true);
+    const token = await this.pullRequestToken(repository);
+    const info = await this.verify(repository, token);
     const path = `/repos/${repository.id}`;
     const owner = repository.id.split("/")[0];
     const find = async () => {
@@ -149,10 +91,6 @@ export class GitHubApp {
           pr.base?.repo?.id === repository.repositoryId,
       );
     };
-    const info = await this.api(
-      `/repositories/${repository.repositoryId}`,
-      token,
-    );
     const base = request.base ?? info?.default_branch;
     const allowed = repository.baseBranches ?? [info?.default_branch];
     if (typeof base !== "string" || !allowed.includes(base))
@@ -190,6 +128,105 @@ export class GitHubApp {
     )
       throw new BrokerError("Invalid GitHub PR response", 502);
     return { number: pr.number as number, url: pr.html_url as string, created };
+  }
+}
+
+export function parsePat(input: Buffer) {
+  const token = input.toString("utf8").replace(/\r?\n$/, "");
+  if (!/^github_pat_[A-Za-z0-9_]{20,8192}$/.test(token))
+    throw new Error("Expected a fine-grained GitHub personal access token");
+  return token;
+}
+
+export class GitHubPat extends GitHubClient {
+  private readonly pat: string;
+  constructor(file: string, fetcher: typeof fetch = fetch) {
+    super(fetcher);
+    if (typeof file !== "string" || !isAbsolute(file))
+      throw new Error("Invalid GitHub token file");
+    this.pat = parsePat(readFileSync(file));
+  }
+  protected async pullRequestToken() {
+    return this.pat;
+  }
+  async token(repository: GitHubRepository) {
+    await this.verify(repository, this.pat);
+    return this.pat;
+  }
+  invalidate() {
+    /* Static credentials are replaced by reprovisioning. */
+  }
+}
+
+export class GitHubApp extends GitHubClient {
+  private readonly key;
+  private readonly cache = new Map<string, Promise<Token>>();
+  constructor(
+    private readonly appId: string,
+    privateKeyFile: string,
+    fetcher: typeof fetch = fetch,
+    private readonly now: () => number = Date.now,
+  ) {
+    super(fetcher);
+    if (
+      typeof appId !== "string" ||
+      !/^[a-zA-Z0-9_.-]{1,100}$/.test(appId) ||
+      typeof privateKeyFile !== "string" ||
+      !isAbsolute(privateKeyFile)
+    )
+      throw new Error("Invalid GitHub App configuration");
+    this.key = createPrivateKey(readFileSync(privateKeyFile));
+    if (this.key.asymmetricKeyType !== "rsa")
+      throw new Error("GitHub App key must be an RSA private key");
+  }
+  private jwt() {
+    const now = Math.floor(this.now() / 1000);
+    const encode = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString("base64url");
+    const payload = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iat: now - 60, exp: now + 540, iss: this.appId })}`;
+    return (
+      payload +
+      "." +
+      sign("RSA-SHA256", Buffer.from(payload), this.key).toString("base64url")
+    );
+  }
+  private async mint(
+    repository: GitHubRepository,
+    pullRequests = false,
+  ): Promise<Token> {
+    const permission = pullRequests ? "pull_requests" : "contents";
+    const result = await this.api(
+      `/app/installations/${repository.installationId}/access_tokens`,
+      this.jwt(),
+      {
+        repository_ids: [repository.repositoryId],
+        permissions: { [permission]: "write" },
+      },
+    );
+    const expiresAt = Date.parse(result?.expires_at);
+    if (
+      !result ||
+      typeof result.token !== "string" ||
+      !/^[\x21-\x7e]{20,8192}$/.test(result.token) ||
+      !Number.isFinite(expiresAt) ||
+      expiresAt <= this.now() + 120_000 ||
+      expiresAt > this.now() + 7_200_000 ||
+      result.permissions?.[permission] !== "write" ||
+      (result.permissions.metadata !== undefined &&
+        result.permissions.metadata !== "read") ||
+      Object.keys(result.permissions).some(
+        (p) => ![permission, "metadata"].includes(p),
+      )
+    )
+      throw new BrokerError(
+        "GitHub returned an invalid or overly broad installation token",
+        502,
+      );
+    if (!pullRequests) await this.verify(repository, result.token);
+    return { token: result.token, expiresAt };
+  }
+  protected async pullRequestToken(repository: GitHubRepository) {
+    return (await this.mint(repository, true)).token;
   }
   private cacheKey(repository: GitHubRepository) {
     return `${repository.installationId}:${repository.repositoryId}:${repository.id}`;

@@ -4,7 +4,37 @@ Compose starts a separate Git publishing broker alongside Workbench. Until
 provisioned, the broker waits without opening a listening socket. Its health
 check accepts this idle state. Provisioning enables Git/lazygit pushes and `box gh pr create` from workbench terminals.
 
-## Prepare the App and repository grant
+## Choose a credential
+
+GitHub App authentication is the default. Both modes support public repositories
+only and enforce the same box, branch ownership, and PR base restrictions.
+
+### Fine-grained personal access token
+
+Create a fine-grained token for the selected repositories with Contents and Pull
+requests read/write access. Git and PR operations share the token's permissions
+and run as its owner. The broker cannot narrow these permissions per operation.
+Store the token in a file outside the workspace on the Docker host.
+
+```sh
+export WORKBENCH_BOX_ID=local
+export WORKBENCH_GITHUB_AUTH=token
+unset WORKBENCH_GITHUB_APP_ID
+export WORKBENCH_GITHUB_REPOSITORIES='[{"id":"OWNER/REPO","repositoryId":123456}]'
+docker compose run --build --rm -T broker-provision < /absolute/path/to/github-token.txt
+```
+
+Use the numeric ID from `https://api.github.com/repos/OWNER/REPO`. Omit
+`installationId`. Supply a single `github_pat_` token on stdin, optionally
+ending in a newline. The offline provisioner checks its format only.
+[Start the services](#start-the-services) and check access with the ref listing.
+To renew, repeat provisioning with the replacement token and restart the broker.
+Switching modes removes the previous credential file from the volume.
+Revoke unused credentials separately on GitHub.
+
+### GitHub App
+
+Set `WORKBENCH_GITHUB_AUTH=app` or leave it unset.
 
 Use a GitHub App installed on **only selected repositories**. For this stage grant
 repository **Contents: Read and write** and **Pull requests: Read and write**;
@@ -26,7 +56,7 @@ identity, canonical name, and public visibility before using an installation tok
 for Git. Public clone/fetch continues directly to GitHub; neither `gh auth login`
 nor a GitHub token inside the workbench is required.
 
-## Provision into Docker-managed volumes
+### Provision the App into Docker-managed volumes
 
 Only Docker with Compose and a standard host shell are required. No host Node,
 pnpm, Git, build tools, UID/GID settings, or writable host bind mounts are needed.
@@ -51,16 +81,18 @@ with a 64 KiB input limit. Its runtime has no network, Docker socket, or Linux
 capabilities, and its root filesystem is read-only. Building the image still needs
 network access to download dependencies.
 
+## Credential storage
+
 Provisioning writes only to two named volumes, as the image's fixed non-root
 `node` user:
 
-| Volume                      | Contents            | Provisioner | Broker    | Workbench |
-| --------------------------- | ------------------- | ----------- | --------- | --------- |
-| `github-broker-credentials` | App key and policy  | Read/write  | Read-only | No mount  |
-| `github-box-capability`     | Box capability only | Read/write  | Read-only | Read-only |
+| Volume                      | Contents              | Provisioner | Broker    | Workbench |
+| --------------------------- | --------------------- | ----------- | --------- | --------- |
+| `github-broker-credentials` | Credential and policy | Read/write  | Read-only | No mount  |
+| `github-box-capability`     | Box capability only   | Read/write  | Read-only | Read-only |
 
 Volume directories are 0700 and files are 0400. The workbench never receives the
-App key or policy. The broker's writable state stays in the separate
+GitHub credential or policy. The broker's writable state stays in the separate
 `github-broker-state` volume. Named volumes consume Docker-managed storage on the
 host, but containers do not write into ordinary host directories.
 
@@ -108,7 +140,7 @@ git remote set-url --push origin box::OWNER/REPO
 git ls-remote box::OWNER/REPO
 ```
 
-The ref listing checks broker authentication, App access, and repository identity
+The ref listing checks broker authentication, GitHub access, and repository identity
 without changing GitHub. Fetch stays on the original GitHub HTTPS URL.
 
 For a test push in a designated repository, with `boxId` set to `local`:
@@ -132,7 +164,7 @@ should fail with a broker namespace rejection. Other boxes' namespaces, tags,
 branch deletions, non-fast-forward updates, and unowned existing branches are also
 rejected. An existing matching prefix does not make a branch owned by the box.
 
-GitHub branch rules or insufficient App permissions can reject a push even after
+GitHub branch rules or insufficient GitHub permissions can reject a push even after
 the broker validates it. Failures are reported through Git/lazygit without raw
 GitHub error bodies or credential values. Redirects are disabled, so a repository
 rename or transfer requires updating the trusted grant. A failed or interrupted
@@ -223,7 +255,7 @@ without changing its title, body, or draft status (`created:false`). If that PR
 targets a different or disallowed base, the command reports a conflict.
 Concurrent creation and uncertain create responses are reconciled by checking
 for an existing PR before reporting failure. Creation/find metadata is audited;
-PR bodies and credentials are not logged. PRs use the App/bot identity.
+PR bodies and credentials are not logged. PRs use the App/bot or token owner identity.
 
 The broker uses GitHub's
 [create/list pull request API](https://docs.github.com/en/rest/pulls/pulls).
