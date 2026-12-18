@@ -68,10 +68,31 @@ async function prefix(page: Page, key: string) {
   await page.keyboard.press(key);
 }
 async function saved(page: Page) {
-  await expect(page.locator("[data-layout-status]")).toContainText(
-    "Layout saved",
+  await expect(page.locator("[data-layout-status]")).toHaveAttribute(
+    "aria-busy",
+    "false",
   );
 }
+
+test("compact status bar keeps terminal geometry stable across command modes", async ({
+  page,
+}) => {
+  const bar = page.locator("[data-layout-status]");
+  const terminal = page.locator(".xterm");
+  await expect(bar).toHaveCSS("height", "22px");
+  await expect(bar).toContainText("Default");
+  const bounds = await terminal.boundingBox();
+  expect(bounds!.height).toBeGreaterThan(700);
+  await page.keyboard.press("Control+g");
+  await expect(bar).toContainText("split");
+  expect(await terminal.boundingBox()).toEqual(bounds);
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: /Help/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: /Default/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
 
 test("sign in, type, resize, reload, and detach a persistent shell", async ({
   page,
@@ -90,6 +111,7 @@ test("sign in, type, resize, reload, and detach a persistent shell", async ({
   );
   await command(page, "printf 'RELOAD_%s\\n' \"$WB_BROWSER\"");
   await expect(page.locator(".xterm-rows")).toContainText("RELOAD_preserved");
+  await prefix(page, "?");
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(
     page.locator("[data-pane-id]").getByRole("status"),
@@ -193,7 +215,7 @@ test("keyboard splits preserve independent shells, focus, resize, zoom, and save
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-pane-id")));
   await page.reload();
   await expect(page.locator("[data-pane-id]")).toHaveCount(3);
-  await expect(page.locator("[data-pane-id] footer [role=status]")).toHaveText([
+  await expect(page.locator("[data-pane-id] [role=status]")).toHaveText([
     "Connected",
     "Connected",
     "Connected",
@@ -321,8 +343,9 @@ test("shell exit closes its pane and persists the empty layout after the last ex
   await expect(page.locator(".xterm-rows")).toContainText("SURVIVOR_alive");
   await command(page, "exit");
   await expect(page.locator("[data-pane-id]")).toHaveCount(0);
-  await expect(page.locator("[data-layout-status]")).toContainText(
-    "Layout saved",
+  await expect(page.locator("[data-layout-status]")).toHaveAttribute(
+    "aria-busy",
+    "false",
   );
   await page.reload();
   await expect(page.locator("[data-pane-id]")).toHaveCount(0);
@@ -374,16 +397,14 @@ test("signing in after session expiry loads a fresh workspace", async ({
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await saved(page);
   await context.clearCookies();
-  await page
-    .getByRole("button", { name: "Detached terminals", exact: true })
-    .click();
+  await prefix(page, "d");
   await expect(page.getByLabel("Access key")).toBeVisible();
   await page
     .getByLabel("Access key")
     .fill(readFileSync(join(dir, "access-key"), "utf8").trim());
   await page.getByRole("button", { name: "Open terminal" }).click();
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
-  await expect(page.locator("[data-pane-id] footer [role=status]")).toHaveText([
+  await expect(page.locator("[data-pane-id] [role=status]")).toHaveText([
     "Connected",
     "Connected",
   ]);

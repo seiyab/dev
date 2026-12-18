@@ -1,12 +1,14 @@
 import styles from "./terminal-pane.module.css";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect } from "preact/hooks";
+import { useLayoutEffect } from "preact/hooks";
 import {
   useTerminalConnection,
-  type TerminalHandle,
+  type TerminalHandle as ConnectionHandle,
 } from "./use-terminal-connection.js";
 
-export type { TerminalHandle } from "./use-terminal-connection.js";
+export interface TerminalHandle extends ConnectionHandle {
+  connectionAction: { label: string; run: () => void };
+}
 interface TerminalPaneProps {
   id: string;
   title: string;
@@ -40,46 +42,27 @@ function TerminalPaneInstance({
     reconnect,
     recreate,
   } = useTerminalConnection({ id, active, onAuthRequired, onExit: onClose });
-  useEffect(() => {
-    register(handle);
+  const connectionAction = ended
+    ? { label: "Recreate", run: recreate }
+    : connected
+      ? { label: "Disconnect", run: disconnect }
+      : { label: "Reconnect", run: reconnect };
+  useLayoutEffect(() => {
+    register({ ...handle, connectionAction });
     return () => register(null);
-  }, [handle, register]);
+  });
 
   return (
     <div class={styles.content} onPointerDown={onFocus} onFocusIn={onFocus}>
-      <div class={styles.bar}>
-        <span id={`title-${id}`}>{title}</span>
-        <div class={styles.actions}>
-          <button
-            onClick={() => {
-              if (ended) void recreate();
-              else if (connected) disconnect();
-              else reconnect();
-            }}
-          >
-            {ended ? "Recreate" : connected ? "Disconnect" : "Reconnect"}
-          </button>
-          <button
-            onClick={onClose}
-            aria-label={`Close pane: ${title}`}
-            title="Close pane and keep terminal running"
-          >
-            ×
-          </button>
-        </div>
-      </div>
-      <div class={styles.terminalArea}>
-        <div
-          class={styles.host}
-          ref={host}
-          role="region"
-          aria-labelledby={`title-${id}`}
-        />
-      </div>
-      <footer class={styles.footer}>
-        <span class={`${styles.indicator} ${connected ? styles.online : ""}`} />
+      <div class={styles.host} ref={host} role="region" aria-label={title} />
+      <div class={status === "Connected" ? styles.silent : styles.message}>
         <span role="status">{status}</span>
-      </footer>
+        {!connected && status !== "Connecting" && (
+          <button onClick={connectionAction.run}>
+            {connectionAction.label}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

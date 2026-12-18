@@ -6,14 +6,15 @@
   gap: 8px;
 }
 .bar {
-  padding: 5px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
   overflow-x: auto;
-  white-space: nowrap;
-  flex-shrink: 0;
+  scrollbar-width: none;
+  max-width: 40vw;
 }
-.bar button,
+.bar button {
+  font-size: 12px;
+  border: 0;
+  padding: 1px 4px;
+}
 .actions button,
 .inspector header button {
   font-size: 12px;
