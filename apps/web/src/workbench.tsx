@@ -710,6 +710,9 @@ function LoadedWorkbench({
                 (layout?.zoomedId ? "Zoomed · Ctrl-g z to restore" : "")}
         </span>
         <Resources
+          session={session}
+          act={sessionAction}
+          notice={notice}
           sessionId={initialState.selectedSessionId}
           terminals={resources}
           open={dialog === "resources"}

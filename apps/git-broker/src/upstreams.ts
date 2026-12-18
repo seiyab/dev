@@ -23,6 +23,7 @@ export async function createUpstreams(config: BrokerConfig) {
     {
       url: string;
       git: BrokerGit;
+      summary?: (number: number) => ReturnType<GitHubApp["summary"]>;
       createPullRequest?: (
         request: PullRequestRequest,
       ) => Promise<{ number: number; url: string; created: boolean }>;
@@ -82,6 +83,14 @@ export async function createUpstreams(config: BrokerConfig) {
     repositories.set(repository.id, {
       url,
       git,
+      summary:
+        repository.github && client
+          ? (number) =>
+              client.summary(
+                { id: repository.id, ...repository.github! },
+                number,
+              )
+          : undefined,
       createPullRequest:
         repository.github && client
           ? (request) =>

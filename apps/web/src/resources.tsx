@@ -1,3 +1,9 @@
+import { usePulls } from "./pulls.js";
+import {
+  pullUrl,
+  type SessionAction,
+  type WorkSession,
+} from "@workbench/protocol";
 import { useQuery } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
@@ -19,6 +25,9 @@ function endpoint(row: ServiceListener) {
 }
 export function Resources({
   sessionId,
+  session,
+  act,
+  notice,
   terminals,
   open,
   inspect,
@@ -26,6 +35,9 @@ export function Resources({
   focus,
   onAuthRequired,
 }: {
+  session: WorkSession | undefined;
+  act: (action: SessionAction) => Promise<boolean>;
+  notice: string;
   sessionId: string | null;
   terminals: TerminalResource[];
   open: boolean;
@@ -34,6 +46,28 @@ export function Resources({
   focus: (id: string) => void;
   onAuthRequired: () => void;
 }) {
+  const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
+  const pulls = usePulls(!!session?.pulls.length)(session?.pulls ?? []);
+  async function change(action: "link" | "unlink", input: string) {
+    if (!session || busy) return;
+    setMessage("");
+    setFailed(false);
+    if (!pullUrl(input)) {
+      setMessage("Enter a URL like https://github.com/owner/repo/pull/123");
+      return;
+    }
+    setBusy(true);
+    const ok = await act({
+      action,
+      id: session.id,
+      url: input,
+      linkRevision: session.linkRevision,
+    });
+    if (ok) setUrl("");
+    else setFailed(true);
+    setBusy(false);
+  }
   const query = useQuery({
     ...resourcesQuery(),
     refetchInterval: 3000,
@@ -49,6 +83,7 @@ export function Resources({
   }, [query.error, onAuthRequired]);
   useEffect(() => {
     if (open) {
+      setFailed(false);
       setMessage("");
       dialog.current?.showModal();
     }
@@ -86,11 +121,24 @@ export function Resources({
   }
   return (
     <>
-      {rows.length > 0 && (
+      {(rows.length > 0 || pulls.length > 0) && (
         <div class={styles.bar} aria-label="Session resources" role="region">
           <button onClick={inspect}>
             Resources <kbd>Ctrl-g i</kbd>
           </button>
+          {pulls[0] && (
+            <a
+              href={pulls[0].url}
+              title={pulls[0].title}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {pulls[0].label} · {pulls[0].status}
+            </a>
+          )}
+          {pulls.length > 1 && (
+            <button onClick={inspect}>+{pulls.length - 1} PRs</button>
+          )}
           {rows.slice(0, 3).map((row) =>
             row.forward ? (
               <a
@@ -123,6 +171,50 @@ export function Resources({
             <strong>Resource Inspector</strong>
             <button onClick={close}>Close</button>
           </header>
+          {session && (
+            <form
+              class={styles.actions}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void change("link", url);
+              }}
+            >
+              <input
+                aria-label="GitHub pull request URL"
+                placeholder="https://github.com/owner/repo/pull/123"
+                value={url}
+                onInput={(e) => setUrl(e.currentTarget.value)}
+                required
+                disabled={busy}
+              />
+              <button disabled={busy}>Link pull request</button>
+            </form>
+          )}
+          {failed && (
+            <p role="alert">{notice || "Could not update links. Try again."}</p>
+          )}
+          {pulls.map((p) => (
+            <section key={p.url}>
+              <div class={styles.actions}>
+                <a href={p.url} target="_blank" rel="noopener noreferrer">
+                  {p.label} {p.title}
+                </a>
+                <button
+                  disabled={busy}
+                  onClick={() => void change("unlink", p.url)}
+                >
+                  Unlink
+                </button>
+              </div>
+              {p.status}{" "}
+              {p.observedAt && (
+                <small>
+                  {" "}
+                  · Updated {new Date(p.observedAt).toLocaleTimeString()}
+                </small>
+              )}
+            </section>
+          ))}
           {!rows.length && (
             <p>
               {query.isError

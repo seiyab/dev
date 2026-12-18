@@ -1,3 +1,4 @@
+import { usePulls } from "./pulls.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
 import {
@@ -29,6 +30,7 @@ export function SessionDialog({
   act: (action: SessionAction) => Promise<boolean>;
   notice: string;
 }) {
+  const pulls = usePulls(sessions.some((s) => s.pulls.length > 0));
   const dialog = useRef<HTMLDialogElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -202,7 +204,9 @@ export function SessionDialog({
             {sessions
               .filter((s) => showArchived || !s.archived)
               .filter((s) =>
-                `${s.name} ${s.directory}`
+                `${s.name} ${s.directory} ${pulls(s.pulls)
+                  .map((p) => p.label + " " + (p.title ?? ""))
+                  .join(" ")}`
                   .toLowerCase()
                   .includes(query.toLowerCase()),
               )
@@ -261,6 +265,11 @@ export function SessionDialog({
                           </span>
                         )}
                       </span>
+                      {pulls(s.pulls).map((p) => (
+                        <small key={p.url}>
+                          {p.label} · {s.archived ? "Refresh paused" : p.status}
+                        </small>
+                      ))}
                       <small>
                         {s.directory}
                         {s.archived ? " · Archived" : ""}
