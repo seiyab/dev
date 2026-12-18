@@ -1,21 +1,3 @@
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 16px;
-  font-size: 13px;
-  border-bottom: 1px solid var(--border);
-}
-.toolbarActions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.toolbarActions button {
-  font-size: 12px;
-  padding: 5px 8px;
-}
 .muted {
   color: var(--muted);
 }
@@ -23,7 +5,7 @@
   flex: 1;
   min-height: 0;
   position: relative;
-  margin: 5px;
+  margin: 1px;
 }
 .pane {
   background: var(--surface);
@@ -35,15 +17,45 @@
 .activePane {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent-ring);
-  --pane-header-background: var(--accent-tint);
 }
 .status {
-  padding: 9px 16px;
-  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 22px;
+  padding: 0 6px;
   border-top: 1px solid var(--border);
-  color: var(--muted);
+  background: var(--surface);
   font-size: 12px;
-  min-height: 35px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status > button {
+  border: 0;
+  padding: 1px 4px;
+  color: var(--accent);
+}
+.status > button:focus-visible {
+  outline-offset: -2px;
+}
+.status .session {
+  color: var(--text);
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session strong {
+  font-size: 10px;
+  color: var(--accent);
+  margin-right: 6px;
+}
+.feedback {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feedback:empty {
+  display: none;
 }
 .empty {
   margin: 40px auto;
@@ -93,10 +105,4 @@
   display: flex;
   gap: 8px;
   align-items: center;
-}
-@media (max-width: 500px) {
-  .toolbar,
-  .toolbarActions {
-    flex-wrap: wrap;
-  }
 }

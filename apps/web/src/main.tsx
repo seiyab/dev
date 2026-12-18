@@ -29,12 +29,14 @@ function App() {
   const error = loginMutation.error?.message ?? session.error?.message;
   return (
     <main class={styles.main}>
-      <header class={styles.header}>
-        <div class={styles.brand}>
-          Workbench<span class={styles.badge}>LOCAL</span>
-        </div>
-        <span class={styles.subtitle}>Development terminal</span>
-      </header>
+      {!session.data && (
+        <header class={styles.header}>
+          <div class={styles.brand}>
+            Workbench<span class={styles.badge}>LOCAL</span>
+          </div>
+          <span class={styles.subtitle}>Development terminal</span>
+        </header>
+      )}
       {session.isPending ? (
         <section class={styles.login}>
           <p>Connecting to your workspace…</p>

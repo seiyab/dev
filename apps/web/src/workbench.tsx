@@ -177,6 +177,7 @@ function LoadedWorkbench({
   const handles = useRef(new Map<string, TerminalHandle>());
   const [mode, setMode] = useState<"normal" | "prefix" | "resize">("normal");
   const modeRef = useRef(mode);
+  const [connectionLabel, setConnectionLabel] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(0);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -414,6 +415,9 @@ function LoadedWorkbench({
       });
     }
   }
+  const session = initialState.sessions.find(
+    (s) => s.id === initialState.selectedSessionId,
+  );
   const commands: Command[] = [
     {
       id: "resources",
@@ -495,6 +499,19 @@ function LoadedWorkbench({
       },
     },
     { id: "zoom", label: "Toggle pane zoom", key: "z", run: zoom },
+    ...(layout?.activeId && connectionLabel
+      ? [
+          {
+            id: "connection",
+            label: connectionLabel,
+            key: "",
+            run: () => {
+              const id = layoutRef.current?.activeId;
+              if (id) handles.current.get(id)?.connectionAction.run();
+            },
+          },
+        ]
+      : []),
     {
       id: "close",
       label: "Close pane (keep terminal)",
@@ -587,58 +604,14 @@ function LoadedWorkbench({
   const positions = placements(layout?.root ?? null);
   function paneStyle(rect: Rect) {
     return {
-      left: `calc(${rect.x * 100}% + 3px)`,
-      top: `calc(${rect.y * 100}% + 3px)`,
-      width: `calc(${rect.width * 100}% - 6px)`,
-      height: `calc(${rect.height * 100}% - 6px)`,
+      left: `calc(${rect.x * 100}% + 2px)`,
+      top: `calc(${rect.y * 100}% + 2px)`,
+      width: `calc(${rect.width * 100}% - 4px)`,
+      height: `calc(${rect.height * 100}% - 4px)`,
     };
   }
   return (
     <>
-      <div class={styles.toolbar}>
-        <span>
-          {initialState.sessions.find(
-            (s) => s.id === initialState.selectedSessionId,
-          )?.name ?? "No session selected"}{" "}
-          <span class={styles.muted}>
-            {
-              initialState.sessions.find(
-                (s) => s.id === initialState.selectedSessionId,
-              )?.directory
-            }
-          </span>
-        </span>
-        <div class={styles.toolbarActions}>
-          <button onClick={() => openPicker("sessions")}>
-            Sessions <kbd>Ctrl-g s</kbd>
-          </button>
-          <button
-            onClick={() => commands.find((c) => c.id === "terminals")?.run()}
-          >
-            Detached terminals
-          </button>
-          <button
-            onClick={() => commands.find((c) => c.id === "commands")?.run()}
-          >
-            Commands <kbd>Ctrl-g</kbd>
-          </button>
-        </div>
-      </div>
-      <Resources
-        sessionId={initialState.selectedSessionId}
-        terminals={resources}
-        open={dialog === "resources"}
-        inspect={() => openPicker("resources")}
-        close={closeDialog}
-        onAuthRequired={onAuthRequired}
-        focus={(id) => {
-          closeDialog();
-          if (paneIds(layoutRef.current?.root ?? null).includes(id)) focus(id);
-          else if (paneIds(layoutRef.current?.root ?? null).length >= MAX_PANES)
-            setNotice("Close a pane to reopen this terminal.");
-          else insert(id, "x");
-        }}
-      />
       <div class={styles.canvas}>
         {positions
           .filter((p) => p.node.type === "terminal")
@@ -670,8 +643,11 @@ function LoadedWorkbench({
                   onClose={() => closePane(node.id)}
                   onAuthRequired={onAuthRequired}
                   register={(handle) => {
-                    if (handle) handles.current.set(node.id, handle);
-                    else handles.current.delete(node.id);
+                    if (handle) {
+                      handles.current.set(node.id, handle);
+                      if (node.id === layout?.activeId)
+                        setConnectionLabel(handle.connectionAction.label);
+                    } else handles.current.delete(node.id);
                   }}
                 />
               </section>
@@ -714,23 +690,46 @@ function LoadedWorkbench({
           )
         )}
       </div>
-      <div
-        class={styles.status}
-        data-layout-status
-        role="status"
-        aria-live="polite"
-      >
-        {notice ||
-          (mode === "prefix"
-            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · i resources · ? help · Esc cancel'
+      <footer class={styles.status} data-layout-status aria-busy={pending > 0}>
+        {mode === "normal" && !notice && (
+          <button
+            class={styles.session}
+            onClick={() => openPicker("sessions")}
+            title={session?.directory}
+          >
+            <strong>LOCAL</strong> {session?.name ?? "Choose session"}{" "}
+            <span class={styles.muted}>{session?.directory}</span>
+          </button>
+        )}
+        <span role="status" class={styles.feedback}>
+          {mode === "prefix"
+            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · i resources · Esc cancel'
             : mode === "resize"
               ? "Resize mode · h/j/k/l move boundary · Escape finishes"
-              : pending
-                ? "Saving layout…"
-                : layout?.zoomedId
-                  ? "Layout saved · Zoomed · Ctrl-g z to restore"
-                  : "Layout saved · Ctrl-g ? for commands")}
-      </div>
+              : notice ||
+                (layout?.zoomedId ? "Zoomed · Ctrl-g z to restore" : "")}
+        </span>
+        <Resources
+          sessionId={initialState.selectedSessionId}
+          terminals={resources}
+          open={dialog === "resources"}
+          inspect={() => openPicker("resources")}
+          close={closeDialog}
+          onAuthRequired={onAuthRequired}
+          focus={(id) => {
+            closeDialog();
+            if (paneIds(layoutRef.current?.root ?? null).includes(id))
+              focus(id);
+            else if (
+              paneIds(layoutRef.current?.root ?? null).length >= MAX_PANES
+            )
+              setNotice("Close a pane to reopen this terminal.");
+            else insert(id, "x");
+          }}
+        />
+
+        <button onClick={() => openPicker("commands")}>Ctrl-g ? Help</button>
+      </footer>
       {dialog &&
         dialog !== "resources" &&
         dialog !== "commands" &&

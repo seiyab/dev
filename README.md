@@ -58,7 +58,9 @@ split of the requested orientation, moving its boundary in five-percent steps.
 The prefix prompt shows available bindings; invalid commands are swallowed with
 visible feedback. IME composition and browser/OS shortcuts are left alone in
 normal typing mode. Losing browser focus clears the pending prefix/resize mode.
-Toolbar buttons and the command palette invoke the same actions as shortcuts.
+The accent border marks the focused pane. Click the session name in the bottom
+status bar to switch sessions, or click **Ctrl-g ? Help** to open the command
+palette.
 
 In tmux copy mode, use **Page Up**, **Page Down**, or **j/k** to navigate.
 Use **Space** to start a selection, **Enter** to copy it to a tmux buffer,
@@ -71,7 +73,8 @@ terminals**, even after closing the last pane or reloading the browser. Exiting
 its shell automatically closes the pane; the work session remains, even when its
 last shell exits. Start a new terminal to get another shell. The picker also offers
 **Terminate**, which ends a detached terminal and removes its resource. Use
-Disconnect to release control without removing a pane. Hidden panes stay
+**Disconnect** in the command palette to release control without removing a
+pane. Select **Reconnect** in the pane or palette to resume. Hidden panes stay
 connected while another is zoomed.
 
 Layout, focus, zoom, split ratios, and terminal identities are stored in versioned
@@ -132,7 +135,7 @@ network access is available; this is not an egress sandbox.
 
 ### Running services
 
-The Resource Bar shows TCP listeners discovered under the current session’s
+The bottom status bar shows TCP listeners discovered under the current session’s
 tmux shells on Linux, including detached terminals. Press **Ctrl-g i** to
 focus a service’s terminal or copy its container address. Untraceable processes
 such as detached daemons may be missing.
