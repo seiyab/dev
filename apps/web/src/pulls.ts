@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/preact-query";
-import { pullUrl, type PullObservations } from "@workbench/protocol";
-import { request } from "./api.js";
+import { pullUrl } from "@workbench/protocol";
+import { pullsQuery } from "./api.js";
 export function usePulls(enabled: boolean) {
   const query = useQuery({
-    queryKey: ["pulls"],
-    queryFn: () => request<PullObservations>("/api/resources/pulls"),
+    ...pullsQuery(),
     enabled,
     refetchInterval: 5000,
     retry: false,
