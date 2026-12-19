@@ -1,4 +1,5 @@
-import { usePulls } from "./pulls.js";
+import { ResourceBadge, StatusIcon } from "./resource-badge.js";
+import { pullResources, usePullObservations } from "./pulls.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
 import {
@@ -30,7 +31,9 @@ export function SessionDialog({
   act: (action: SessionAction) => Promise<boolean>;
   notice: string;
 }) {
-  const pulls = usePulls(sessions.some((s) => s.pulls.length > 0));
+  const observations = usePullObservations(
+    sessions.some((s) => s.pulls.length > 0),
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -203,14 +206,18 @@ export function SessionDialog({
           <div ref={list} class={styles.list}>
             {sessions
               .filter((s) => showArchived || !s.archived)
-              .filter((s) =>
-                `${s.name} ${s.directory} ${pulls(s.pulls)
+              .map((s) => ({
+                s,
+                pulls: pullResources(s.pulls, observations, s.archived),
+              }))
+              .filter(({ s, pulls }) =>
+                `${s.name} ${s.directory} ${pulls
                   .map((p) => p.label + " " + (p.title ?? ""))
                   .join(" ")}`
                   .toLowerCase()
                   .includes(query.toLowerCase()),
               )
-              .map((s) => {
+              .map(({ s, pulls }) => {
                 const waiting = agents
                   .filter(
                     (agent) =>
@@ -259,17 +266,19 @@ export function SessionDialog({
                           <span
                             aria-hidden="true"
                             title={status}
-                            class={`${styles.agentIcon} ${waiting ? styles.attention : styles.working}`}
+                            class={waiting ? styles.agentIcon : styles.working}
                           >
-                            {waiting ? "!" : ""}
+                            {waiting && <StatusIcon status="attention" />}
                           </span>
                         )}
                       </span>
-                      {pulls(s.pulls).map((p) => (
-                        <small key={p.url}>
-                          {p.label} · {s.archived ? "Refresh paused" : p.status}
-                        </small>
-                      ))}
+                      {pulls.length > 0 && (
+                        <span class={styles.badges}>
+                          {pulls.map((p) => (
+                            <ResourceBadge key={p.id} resource={p} />
+                          ))}
+                        </span>
+                      )}
                       <small>
                         {s.directory}
                         {s.archived ? " · Archived" : ""}
