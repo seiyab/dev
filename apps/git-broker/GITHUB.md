@@ -38,9 +38,10 @@ Set `WORKBENCH_GITHUB_AUTH=app` or leave it unset.
 
 Use a GitHub App installed on **only selected repositories**. For this stage grant
 repository **Contents: Read and write** and **Pull requests: Read and write**;
+For session PR resources also grant **Checks** and **Commit statuses** read access.
 Metadata read access is implicit. Approve the updated permissions on existing
 installations as well. The broker requests tokens scoped to one numeric repository
-ID at a time: Contents-only for Git transport, and Pull requests-only for PR operations. It does not request Workflows permission, so
+ID at a time: Contents-only for Git transport, and Pull requests-only for PR creation. Session summaries use a separate read-only token for Contents, Pull requests, Checks and Commit statuses. It does not request Workflows permission, so
 publishing workflow changes may be rejected by GitHub. No OAuth user login or
 webhook receiver is needed for these operations.
 

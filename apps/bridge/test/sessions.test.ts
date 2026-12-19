@@ -1,3 +1,4 @@
+import { createServer as httpServer } from "node:http";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { once } from "node:events";
@@ -34,7 +35,7 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
       }),
     );
     const state = workspaceStore(dir, dir).get();
-    assert.equal(state.version, 2);
+    assert.equal(state.version, 3);
     assert.equal(state.revision, 17);
     assert.equal(state.selectedSessionId, "default");
     assert.deepEqual(state.layout, layout);
@@ -44,6 +45,8 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
         name: "Default",
         directory: dir,
         archived: false,
+        pulls: [],
+        linkRevision: 0,
         layout,
       },
     ]);
@@ -53,7 +56,7 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
     assert.deepEqual(workspaceStore(dir, dir).get(), state);
     assert.equal(
       JSON.parse(readFileSync(join(dir, "workspace.json"), "utf8")).version,
-      2,
+      3,
     );
     const malformed = {
       ...state,
@@ -108,6 +111,54 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(login.status, 200);
     cookie = login.headers.get("set-cookie")!.split(";")[0];
     let state: WorkspaceState = await (await api("workspace")).json();
+    const broker = httpServer((req, res) => {
+      assert.equal(req.url, "/v1/repos/demo/repo/pulls/42");
+      res.end(
+        JSON.stringify({
+          title: "Fix",
+          state: "open",
+          review: "approved",
+          checks: "passed",
+          headOid: "a".repeat(40),
+        }),
+      );
+    }).listen(0, "127.0.0.1");
+    await once(broker, "listening");
+    const env = { ...process.env };
+    try {
+      process.env.BOX_BROKER_URL =
+        "http://127.0.0.1:" + (broker.address() as { port: number }).port;
+      process.env.BOX_CAPABILITY_FILE = join(dir, "capability");
+      writeFileSync(process.env.BOX_CAPABILITY_FILE, "a".repeat(64));
+      const url = "https://github.com/demo/repo/pull/42";
+      const link = (action: string, linkRevision: number, input = url) =>
+        api("sessions", "POST", {
+          action,
+          id: "default",
+          url: input,
+          linkRevision,
+          revision: state.revision,
+        });
+      assert.equal((await link("link", 0, url + "/files")).status, 400);
+      state = await (await link("link", 0, url.replace("demo", "Demo"))).json();
+      assert.deepEqual(workspaceStore(dir, root).get().sessions[0].pulls, [
+        url,
+      ]);
+      assert.equal(
+        (await (await api("resources/pulls")).json())[url].value.title,
+        "Fix",
+      );
+      assert.equal((await link("unlink", 0)).status, 409);
+      assert.equal(
+        (await (await link("link", 1)).json()).revision,
+        state.revision,
+      );
+      state = await (await link("unlink", 1)).json();
+      assert.deepEqual(state.sessions[0].pulls, []);
+    } finally {
+      broker.close();
+      process.env = env;
+    }
     for (const directory of [
       "..",
       "escape",
@@ -215,6 +266,32 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(state.terminals.length, 1);
   } finally {
     await bridge.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("v2 sessions migrate without links and reject invalid saved PRs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wb-pulls-"));
+  try {
+    const state = workspaceStore(dir, dir).get();
+    const file = join(dir, "workspace.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ...state,
+        version: 2,
+        sessions: state.sessions.map((s) => ({
+          ...s,
+          pulls: undefined,
+          linkRevision: undefined,
+        })),
+      }),
+    );
+    assert.deepEqual(workspaceStore(dir, dir).get(), state);
+    state.sessions[0].pulls = ["https://example.org/demo/repo/pull/42"];
+    writeFileSync(file, JSON.stringify(state));
+    assert.throws(() => workspaceStore(dir, dir), /Invalid work sessions/);
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

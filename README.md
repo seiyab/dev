@@ -103,6 +103,14 @@ views. Shells keep running, and switching back restores its layout and focus.
 The selected session is restored on reload. Detached-terminal pickers only show
 terminals belonging to the current session.
 
+To track a GitHub pull request, press **Ctrl-g i**, paste a URL such as
+`https://github.com/owner/repo/pull/42`, and choose **Link pull request**.
+The [GitHub broker](apps/git-broker/GITHUB.md) must have access to the repository.
+The resource bar prioritizes changes requested and failing checks. The session
+picker shows all linked PRs and supports searching by repository, number or title.
+Open a PR in a new tab or **Unlink** it in the inspector. Unlinking only removes
+the reference from this session. Each session can save up to 32 PRs.
+
 The session picker offers rename, archive, and delete. **Archive** hides a session
 from the normal list while preserving its shells and layout. Choose **Show archived
 sessions**, then **Reopen**, to restore it. **Delete** asks for confirmation, terminates
