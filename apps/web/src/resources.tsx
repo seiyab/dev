@@ -6,7 +6,8 @@ import {
   type SessionAction,
   type WorkSession,
 } from "@workbench/protocol";
-import { useQuery } from "@tanstack/preact-query";
+import { ecq } from "@seiyab/ecq";
+import { useQuery, useQueryClient } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PortForward, TerminalResource } from "@workbench/protocol";
 import { request, AuthenticationError, resourcesQuery } from "./api.js";
@@ -59,6 +60,7 @@ export function Resources({
     else setFailed(true);
     setBusy(false);
   }
+  const queryClient = useQueryClient();
   const query = useQuery({
     ...resourcesQuery(),
     refetchInterval: 3000,
@@ -123,7 +125,9 @@ export function Resources({
         if (tab) tab.location.replace(forward.url);
         else setMessage("Forward ready. Use the Open link.");
       }
-      await query.refetch();
+      await queryClient.invalidateQueries({
+        queryKey: ecq.keyOf(resourcesQuery),
+      });
     } catch (error) {
       tab?.close();
       if (error instanceof AuthenticationError) onAuthRequired();
