@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PullSummary, PullObservations } from "@workbench/protocol";
-import { latestLinks, pullResources } from "../src/pulls.js";
+import { pullResources } from "../src/pulls.js";
 import { serviceResource } from "../src/resource.js";
 
 const url = "https://github.com/demo/repo/pull/1";
@@ -78,23 +78,5 @@ test("only a forwarded service exposes an open action", () => {
   assert.deepEqual(
     serviceResource({ ...row, forward }).actions.map((a) => a.type),
     ["open", "focus", "copy", "stop-forward"],
-  );
-});
-
-test("a first automatic link appears on refresh without undoing a newer unlink", () => {
-  const session = { id: "work", pulls: [], linkRevision: 0 };
-  const query = {
-    data: {},
-    isError: false,
-    links: { work: { pulls: [url], linkRevision: 1 } },
-  };
-  assert.deepEqual(latestLinks(session, query).pulls, [url]);
-  assert.deepEqual(
-    latestLinks({ ...session, linkRevision: 2 }, query).pulls,
-    [],
-  );
-  assert.deepEqual(
-    latestLinks({ ...session, id: "elsewhere" }, query).pulls,
-    [],
   );
 });

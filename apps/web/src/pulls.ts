@@ -1,14 +1,19 @@
-import { useQuery } from "@tanstack/preact-query";
+import { useEffect } from "preact/hooks";
+import { ecq } from "@seiyab/ecq";
+import { useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
   pullUrl,
   type PullObservations,
   type PullSummary,
-  type WorkSession,
+  linkVersion,
+  type WorkspaceState,
 } from "@workbench/protocol";
-import { pullsQuery } from "./api.js";
+import { pullsQuery, workspaceQuery } from "./api.js";
 import type { Resource, ResourceStatus } from "./resource.js";
 
-export function usePullObservations(enabled: boolean) {
+export type PullStatusQuery = { data?: PullObservations; isError: boolean };
+export function usePullObservations(enabled: boolean): PullStatusQuery {
+  const client = useQueryClient();
   const query = useQuery({
     ...pullsQuery(),
     enabled,
@@ -16,19 +21,22 @@ export function usePullObservations(enabled: boolean) {
     retry: false,
     gcTime: 0,
   });
-  return {
-    data: query.data?.observations,
-    isError: query.isError,
-    links: query.data?.links,
-  };
-}
-
-export function latestLinks(
-  session: Pick<WorkSession, "id" | "pulls" | "linkRevision">,
-  query: ReturnType<typeof usePullObservations>,
-) {
-  const fresh = query.links?.[session.id];
-  return fresh && fresh.linkRevision > session.linkRevision ? fresh : session;
+  const version = query.data?.linkVersion;
+  useEffect(() => {
+    if (version === undefined) return;
+    const workspace = client.getQueryState<WorkspaceState>(
+      workspaceQuery().queryKey,
+    );
+    // Ignore a poll superseded by a local edit or workspace refresh.
+    if (!workspace?.data || workspace.dataUpdatedAt > query.dataUpdatedAt)
+      return;
+    if (linkVersion(workspace.data.sessions) !== version)
+      void client.invalidateQueries(
+        { queryKey: ecq.keyOf(workspaceQuery) },
+        { cancelRefetch: false },
+      );
+  }, [client, version, query.dataUpdatedAt]);
+  return { data: query.data?.observations, isError: query.isError };
 }
 
 function pullStatus(p?: PullSummary): [status: ResourceStatus, rank: number] {
@@ -73,7 +81,7 @@ function summarize(
 
 export function pullResources(
   urls: string[],
-  query: { data?: PullObservations; isError: boolean },
+  query: PullStatusQuery,
   archived = false,
   now = Date.now(),
 ): Resource[] {

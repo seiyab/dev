@@ -7,6 +7,7 @@ import { resolve, relative, isAbsolute } from "node:path";
 import { bodyLimit } from "hono/body-limit";
 import {
   MAX_TERMINALS,
+  linkVersion,
   pullUrl,
   paneIds,
   parseLayout,
@@ -34,14 +35,7 @@ export function registerUpdateSessions(
   app.get("/api/resources/pulls", (c) =>
     c.json({
       observations: pulls.snapshot(),
-      links: Object.fromEntries(
-        workspace
-          .get()
-          .sessions.map(({ id, pulls, linkRevision }) => [
-            id,
-            { pulls, linkRevision },
-          ]),
-      ),
+      linkVersion: linkVersion(workspace.get().sessions),
     }),
   );
   app.post("/api/sessions", bodyLimit({ maxSize: 4096 }), async (c) => {

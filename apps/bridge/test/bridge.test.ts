@@ -11,6 +11,7 @@ import { WebSocket } from "ws";
 import { startBridge } from "../src/api/server.js";
 import {
   parseClientMessage,
+  linkVersion,
   type ClientMessage,
   type ServerMessage,
 } from "@workbench/protocol";
@@ -607,10 +608,10 @@ test("PR submission links only the originating tmux session, including existing 
     assert.deepEqual(found.sessions[0].pulls, [url + 41, url + 42]);
     assert.deepEqual(found.sessions[1].pulls, []);
     assert.equal((await submit()).sessions[0].linkRevision, 2);
-    assert.deepEqual(
-      (await api("resources/pulls")).links.default.pulls,
-      found.sessions[0].pulls,
-    );
+    const poll = await api("resources/pulls");
+    assert.deepEqual(Object.keys(poll).sort(), ["linkVersion", "observations"]);
+    assert.equal(poll.linkVersion, linkVersion(found.sessions));
+    assert.notEqual(poll.linkVersion, linkVersion(other.sessions));
     await api("sessions", {
       action: "unlink",
       id: "default",
@@ -618,6 +619,10 @@ test("PR submission links only the originating tmux session, including existing 
       linkRevision: 2,
     });
     assert.deepEqual((await submit()).sessions[0].pulls, [url + 41]);
+    assert.notEqual(
+      (await api("resources/pulls")).linkVersion,
+      poll.linkVersion,
+    );
     number = 43;
     confirmed = false;
     assert.deepEqual((await submit()).sessions[0].pulls, [url + 41]);

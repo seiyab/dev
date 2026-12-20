@@ -1,3 +1,4 @@
+import { usePullObservations } from "./pulls.js";
 import { Resources } from "./resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
@@ -415,6 +416,7 @@ function LoadedWorkbench({
       });
     }
   }
+  const observations = usePullObservations(initialState.sessions.length > 0);
   const session = initialState.sessions.find(
     (s) => s.id === initialState.selectedSessionId,
   );
@@ -710,6 +712,7 @@ function LoadedWorkbench({
                 (layout?.zoomedId ? "Zoomed · Ctrl-g z to restore" : "")}
         </span>
         <Resources
+          observations={observations}
           session={session}
           act={sessionAction}
           notice={notice}
@@ -738,6 +741,7 @@ function LoadedWorkbench({
         dialog !== "commands" &&
         dialog !== "terminals" && (
           <SessionDialog
+            observations={observations}
             mode={dialog}
             sessions={initialState.sessions.map((session) =>
               session.id === initialState.selectedSessionId && layout

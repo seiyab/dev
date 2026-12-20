@@ -32,6 +32,17 @@ export interface WorkSession {
   archived: boolean;
   layout: Layout;
 }
+// Link-only changes leave the layout revision untouched. Session IDs cannot
+// contain separators, and a new session has no links until its first edit.
+export function linkVersion(
+  sessions: Pick<WorkSession, "id" | "linkRevision">[],
+) {
+  return sessions
+    .filter((s) => s.linkRevision > 0)
+    .map((s) => s.id + ":" + s.linkRevision)
+    .join(",");
+}
+
 export interface AgentStatus {
   terminalId: string;
   sessionId: string;
