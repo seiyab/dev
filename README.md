@@ -105,12 +105,11 @@ terminals belonging to the current session.
 
 In a Workbench terminal, a successful `box gh pr create` links the returned PR
 to that terminal’s session, including when the PR already exists. The link
-appears on the next refresh. Unlinking prevents automatic relinking until you
-add the URL manually. After upgrading, open a new terminal to enable this
+appears on the next refresh. Unlinking prevents automatic relinking in that
+session. After upgrading, open a new terminal to enable this
 behavior. Both the workbench and Git broker need the update.
 
-To link a GitHub pull request manually, press **Ctrl-g i**, paste a URL such as
-`https://github.com/owner/repo/pull/42`, and press **Enter**.
+Press **Ctrl-g i** to inspect linked pull requests.
 The [GitHub broker](apps/git-broker/GITHUB.md) must have access to the repository.
 The resource bar prioritizes changes requested and failing checks. The session
 picker shows all linked PRs and supports searching by repository, number or title.

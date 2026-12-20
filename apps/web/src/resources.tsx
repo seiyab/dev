@@ -1,15 +1,15 @@
 import { ResourceBadge, ActionControl, StatusIcon } from "./resource-badge.js";
 import { serviceResource, type ResourceAction } from "./resource.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
-import {
-  pullUrl,
-  type SessionAction,
-  type WorkSession,
-} from "@workbench/protocol";
 import { ecq } from "@seiyab/ecq";
 import { useQuery, useQueryClient } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { PortForward, TerminalResource } from "@workbench/protocol";
+import type {
+  PortForward,
+  TerminalResource,
+  SessionAction,
+  WorkSession,
+} from "@workbench/protocol";
 import { request, AuthenticationError, resourcesQuery } from "./api.js";
 import styles from "./resources.module.css";
 
@@ -38,26 +38,19 @@ export function Resources({
   focus: (id: string) => void;
   onAuthRequired: () => void;
 }) {
-  const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const pulls = pullResources(session?.pulls ?? [], observations);
-  async function change(action: "link" | "unlink", input: string) {
+  async function unlink(url: string) {
     if (!session || busy) return;
     setMessage("");
-    setFailed(false);
-    if (!pullUrl(input)) {
-      setMessage("Enter a URL like https://github.com/owner/repo/pull/123");
-      return;
-    }
     setBusy(true);
     const ok = await act({
-      action,
+      action: "unlink",
       id: session.id,
-      url: input,
+      url,
       linkRevision: session.linkRevision,
     });
-    if (ok) setUrl("");
-    else setFailed(true);
+    setFailed(!ok);
     setBusy(false);
   }
   const queryClient = useQueryClient();
@@ -94,7 +87,7 @@ export function Resources({
       case "focus":
         return focus(action.terminalId);
       case "unlink":
-        return change("unlink", action.url);
+        return unlink(action.url);
       case "copy":
         try {
           await navigator.clipboard.writeText(action.text);
@@ -166,24 +159,6 @@ export function Resources({
             <strong>Resource Inspector</strong>
             <button onClick={close}>Close</button>
           </header>
-          {session && (
-            <form
-              class={styles.actions}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void change("link", url);
-              }}
-            >
-              <input
-                aria-label="GitHub pull request URL"
-                placeholder="Paste a GitHub PR URL and press Enter"
-                value={url}
-                onInput={(e) => setUrl(e.currentTarget.value)}
-                required
-                disabled={busy}
-              />
-            </form>
-          )}
           {failed && (
             <p role="alert">{notice || "Could not update links. Try again."}</p>
           )}

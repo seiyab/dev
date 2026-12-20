@@ -51,11 +51,6 @@
   flex-wrap: wrap;
   margin-top: 10px;
 }
-.actions input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px;
-}
 .actions a {
   overflow-wrap: anywhere;
 }
