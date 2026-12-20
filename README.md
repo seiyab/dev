@@ -110,7 +110,7 @@ add the URL manually. After upgrading, open a new terminal to enable this
 behavior. Both the workbench and Git broker need the update.
 
 To link a GitHub pull request manually, press **Ctrl-g i**, paste a URL such as
-`https://github.com/owner/repo/pull/42`, and choose **Link pull request**.
+`https://github.com/owner/repo/pull/42`, and press **Enter**.
 The [GitHub broker](apps/git-broker/GITHUB.md) must have access to the repository.
 The resource bar prioritizes changes requested and failing checks. The session
 picker shows all linked PRs and supports searching by repository, number or title.

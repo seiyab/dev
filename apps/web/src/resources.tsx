@@ -176,13 +176,12 @@ export function Resources({
             >
               <input
                 aria-label="GitHub pull request URL"
-                placeholder="https://github.com/owner/repo/pull/123"
+                placeholder="Paste a GitHub PR URL and press Enter"
                 value={url}
                 onInput={(e) => setUrl(e.currentTarget.value)}
                 required
                 disabled={busy}
               />
-              <button disabled={busy}>Link pull request</button>
             </form>
           )}
           {failed && (
