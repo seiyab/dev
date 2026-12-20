@@ -145,7 +145,8 @@ test("session APIs validate directories, ownership, revisions, and durable selec
         url,
       ]);
       assert.equal(
-        (await (await api("resources/pulls")).json())[url].value.title,
+        (await (await api("resources/pulls")).json()).observations[url].value
+          .title,
         "Fix",
       );
       assert.equal((await link("unlink", 0)).status, 409);

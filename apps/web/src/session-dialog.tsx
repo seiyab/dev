@@ -1,5 +1,5 @@
 import { ResourceBadge, StatusIcon } from "./resource-badge.js";
-import { pullResources, usePullObservations } from "./pulls.js";
+import { latestLinks, pullResources, usePullObservations } from "./pulls.js";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
 import {
@@ -31,9 +31,7 @@ export function SessionDialog({
   act: (action: SessionAction) => Promise<boolean>;
   notice: string;
 }) {
-  const observations = usePullObservations(
-    sessions.some((s) => s.pulls.length > 0),
-  );
+  const observations = usePullObservations(sessions.length > 0);
   const dialog = useRef<HTMLDialogElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -208,7 +206,11 @@ export function SessionDialog({
               .filter((s) => showArchived || !s.archived)
               .map((s) => ({
                 s,
-                pulls: pullResources(s.pulls, observations, s.archived),
+                pulls: pullResources(
+                  latestLinks(s, observations).pulls,
+                  observations,
+                  s.archived,
+                ),
               }))
               .filter(({ s, pulls }) =>
                 `${s.name} ${s.directory} ${pulls

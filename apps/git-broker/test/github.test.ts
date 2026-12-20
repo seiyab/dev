@@ -687,3 +687,51 @@ test("PR summaries verify identity, scope read tokens and bind checks to the hea
     await f.close();
   }
 });
+
+test("a rejected summary scope retries with PR read only and reports unknown checks", async () => {
+  const f = await fixture();
+  try {
+    const app = new GitHubApp("123", f.key, async (input, init) => {
+      if (String(input).endsWith("/access_tokens")) {
+        const { permissions } = JSON.parse(String(init?.body));
+        if (permissions.checks) return Response.json({}, { status: 422 });
+        assert.deepEqual(permissions, { pull_requests: "read" });
+        return Response.json({
+          permissions,
+          token,
+          expires_at: new Date(Date.now() + 3600000).toISOString(),
+        });
+      }
+      if (String(input).endsWith("/repositories/7"))
+        return Response.json({
+          id: 7,
+          full_name: repository.id,
+          private: false,
+        });
+      assert.doesNotMatch(
+        JSON.parse(String(init?.body)).query,
+        /statusCheckRollup/,
+      );
+      return Response.json({
+        data: {
+          repository: {
+            databaseId: 7,
+            isPrivate: false,
+            pullRequest: {
+              title: "Fix",
+              state: "OPEN",
+              isDraft: false,
+              headRefOid: "a".repeat(40),
+              reviewDecision: "APPROVED",
+            },
+          },
+        },
+      });
+    });
+    const result = await app.summary(repository, 42);
+    assert.equal(result.review, "approved");
+    assert.equal(result.checks, "unknown");
+  } finally {
+    await f.close();
+  }
+});

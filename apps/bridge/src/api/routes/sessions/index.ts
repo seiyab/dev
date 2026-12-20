@@ -1,3 +1,4 @@
+import { updateLinks } from "../../state/links.js";
 import { pullCache } from "../../state/pulls.js";
 import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
@@ -30,7 +31,19 @@ export function registerUpdateSessions(
   },
 ) {
   const pulls = pullCache(() => workspace.get().sessions);
-  app.get("/api/resources/pulls", (c) => c.json(pulls.snapshot()));
+  app.get("/api/resources/pulls", (c) =>
+    c.json({
+      observations: pulls.snapshot(),
+      links: Object.fromEntries(
+        workspace
+          .get()
+          .sessions.map(({ id, pulls, linkRevision }) => [
+            id,
+            { pulls, linkRevision },
+          ]),
+      ),
+    }),
+  );
   app.post("/api/sessions", bodyLimit({ maxSize: 4096 }), async (c) => {
     let body;
     try {
@@ -41,7 +54,12 @@ export function registerUpdateSessions(
     if (terminalState.deletingSession)
       return c.text("Session deletion in progress", 409);
     const state = workspace.get();
-    if (!body || body.revision !== state.revision)
+    if (
+      !body ||
+      (body.action !== "link" &&
+        body.action !== "unlink" &&
+        body.revision !== state.revision)
+    )
       return c.text(
         "Workspace changed in another client. Reload to continue.",
         409,
@@ -133,20 +151,15 @@ export function registerUpdateSessions(
             "PR unavailable. Check the URL and repository grant.",
             400,
           );
-        if (workspace.get() !== state || terminalState.deletingSession)
-          return c.text("Workspace changed. Retry linking.", 409);
       }
-      const links = add
-        ? [...session.pulls, item.url]
-        : session.pulls.filter((url) => url !== item.url);
-      const updated = workspace.update({
-        ...state,
-        sessions: state.sessions.map((s) =>
-          s === session
-            ? { ...s, pulls: links, linkRevision: s.linkRevision + 1 }
-            : s,
-        ),
-      });
+      const current = workspace.get().sessions.find((s) => s.id === session.id);
+      if (
+        !current ||
+        current.linkRevision !== session.linkRevision ||
+        terminalState.deletingSession
+      )
+        return c.text("Links changed. Retry linking.", 409);
+      const updated = updateLinks(workspace, current, item.url, add);
       if (summary) pulls.remember(item.url, summary);
       return c.json(updated);
     }

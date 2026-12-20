@@ -3,18 +3,32 @@ import {
   pullUrl,
   type PullObservations,
   type PullSummary,
+  type WorkSession,
 } from "@workbench/protocol";
 import { pullsQuery } from "./api.js";
 import type { Resource, ResourceStatus } from "./resource.js";
 
 export function usePullObservations(enabled: boolean) {
-  return useQuery({
+  const query = useQuery({
     ...pullsQuery(),
     enabled,
     refetchInterval: 5000,
     retry: false,
     gcTime: 0,
   });
+  return {
+    data: query.data?.observations,
+    isError: query.isError,
+    links: query.data?.links,
+  };
+}
+
+export function latestLinks(
+  session: Pick<WorkSession, "id" | "pulls" | "linkRevision">,
+  query: ReturnType<typeof usePullObservations>,
+) {
+  const fresh = query.links?.[session.id];
+  return fresh && fresh.linkRevision > session.linkRevision ? fresh : session;
 }
 
 function pullStatus(p?: PullSummary): [status: ResourceStatus, rank: number] {

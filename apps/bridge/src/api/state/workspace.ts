@@ -135,6 +135,11 @@ function loadWorkspace(file: string, workspaceDir: string) {
         s.linkRevision < 0 ||
         !Array.isArray(s.pulls) ||
         s.pulls.length > 32 ||
+        (s.suppressedPulls !== undefined &&
+          (!Array.isArray(s.suppressedPulls) ||
+            s.suppressedPulls.some(
+              (url) => pullUrl(url)?.url !== url || s.pulls.includes(url),
+            ))) ||
         new Set(s.pulls).size !== s.pulls.length ||
         s.pulls.some((url) => pullUrl(url)?.url !== url) ||
         typeof s.name !== "string" ||

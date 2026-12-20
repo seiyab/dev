@@ -181,6 +181,19 @@ export async function startGitBroker(config: BrokerConfig) {
     c.set("box", box);
     await next();
   });
+  // Confirm a successful create/find without requiring a second GitHub call
+  // or granting the bridge access to the broker audit log.
+  const submissions = new Map<string, number>();
+  const submissionKey = (box: Box, repo: string, number: number) =>
+    JSON.stringify([box.id, repo.toLowerCase(), number]);
+  app.get("/v1/repos/:owner/:repo/pulls/:number/submitted", (c) => {
+    const box = c.get("box");
+    const repo = c.req.param("owner") + "/" + c.req.param("repo");
+    if (!box.repositories.some((id) => id.toLowerCase() === repo.toLowerCase()))
+      return c.text("Repository unavailable", 403);
+    const key = submissionKey(box, repo, Number(c.req.param("number")));
+    return c.json({ submitted: (submissions.get(key) ?? 0) > Date.now() });
+  });
   // Typed context below carries only the server-derived grant, never a client box ID.
   app.get("/v1/repos/:owner/:repo/pulls/:number", async (c) => {
     const slug = c.req.param("owner") + "/" + c.req.param("repo");
@@ -374,6 +387,10 @@ export async function startGitBroker(config: BrokerConfig) {
         }) + "\n",
         { mode: 0o600 },
       );
+      const now = Date.now();
+      for (const [key, expires] of submissions)
+        if (expires <= now) submissions.delete(key);
+      submissions.set(submissionKey(box, id, result.number), now + 30000);
       return c.json(result);
     });
   });

@@ -24,6 +24,7 @@ export interface TerminalResource {
 }
 export interface WorkSession {
   pulls: string[];
+  suppressedPulls?: string[];
   linkRevision: number;
   id: string;
   name: string;

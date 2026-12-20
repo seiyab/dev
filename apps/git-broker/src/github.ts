@@ -11,7 +11,9 @@ type GitHubRepository = {
   installationId?: number;
   baseBranches?: string[];
 };
+class InvalidInstallationPermissions extends BrokerError {}
 interface Token {
+  basic?: boolean;
   token: string;
   expiresAt: number;
 }
@@ -43,6 +45,11 @@ abstract class GitHubClient {
         502,
       );
     }
+    if (response.status === 422 && path.endsWith("/access_tokens"))
+      throw new InvalidInstallationPermissions(
+        "GitHub rejected installation permissions (422)",
+        502,
+      );
     if (!response.ok)
       throw new BrokerError(
         `GitHub request denied (${response.status}); check repository access and Contents / Pull requests permissions`,
@@ -70,19 +77,21 @@ abstract class GitHubClient {
       );
     return info;
   }
-  protected abstract readToken(repository: GitHubRepository): Promise<string>;
+  protected abstract readToken(
+    repository: GitHubRepository,
+  ): Promise<Pick<Token, "token" | "basic">>;
   async summary(
     repository: GitHubRepository,
     number: number,
   ): Promise<PullSummary> {
-    const token = await this.readToken(repository);
+    const { token, basic } = await this.readToken(repository);
     await this.verify(repository, token);
     const [owner, name] = repository.id.split("/");
     const result = await this.api("/graphql", token, {
       query: `query($owner:String!,$name:String!,$number:Int!){
         repository(owner:$owner,name:$name){databaseId isPrivate pullRequest(number:$number){
           title state isDraft headRefOid reviewDecision
-          commits(last:1){nodes{commit{oid statusCheckRollup{state}}}}
+          ${basic ? "" : "commits(last:1){nodes{commit{oid statusCheckRollup{state}}}}"}
         }}
       }`,
       variables: { owner, name, number },
@@ -213,7 +222,7 @@ export class GitHubPat extends GitHubClient {
     this.pat = parsePat(readFileSync(file));
   }
   protected async readToken() {
-    return this.pat;
+    return { token: this.pat };
   }
   protected async pullRequestToken() {
     return this.pat;
@@ -261,18 +270,18 @@ export class GitHubApp extends GitHubClient {
   }
   private async mint(
     repository: GitHubRepository,
-    pullRequests: boolean | "read" = false,
+    scope: "git" | "create" | "read" | "basic",
   ): Promise<Token> {
-    const permission = pullRequests ? "pull_requests" : "contents";
+    const permission = scope === "git" ? "contents" : "pull_requests";
     const permissions: Record<string, string> =
-      pullRequests === "read"
+      scope === "read"
         ? {
             pull_requests: "read",
             checks: "read",
             statuses: "read",
             contents: "read",
           }
-        : { [permission]: "write" };
+        : { [permission]: scope === "basic" ? "read" : "write" };
     const result = await this.api(
       `/app/installations/${repository.installationId}/access_tokens`,
       this.jwt(),
@@ -302,11 +311,11 @@ export class GitHubApp extends GitHubClient {
         "GitHub returned an invalid or overly broad installation token",
         502,
       );
-    if (!pullRequests) await this.verify(repository, result.token);
-    return { token: result.token, expiresAt };
+    if (scope === "git") await this.verify(repository, result.token);
+    return { token: result.token, expiresAt, basic: scope === "basic" };
   }
   protected async pullRequestToken(repository: GitHubRepository) {
-    return (await this.mint(repository, true)).token;
+    return (await this.mint(repository, "create")).token;
   }
   private cacheKey(repository: GitHubRepository) {
     return `${repository.installationId}:${repository.repositoryId}:${repository.id}`;
@@ -318,24 +327,29 @@ export class GitHubApp extends GitHubClient {
     return this.cachedToken(repository, true);
   }
   async token(repository: GitHubRepository) {
-    return this.cachedToken(repository, false);
+    return (await this.cachedToken(repository, false)).token;
   }
   private async cachedToken(
     repository: GitHubRepository,
     read: boolean,
-  ): Promise<string> {
+  ): Promise<Token> {
     const key = (read ? "read:" : "") + this.cacheKey(repository);
     let entry = this.cache.get(key);
     if (entry) {
       const cached = await entry;
-      if (cached.expiresAt > this.now() + 120_000) return cached.token;
+      if (cached.expiresAt > this.now() + 120_000) return cached;
       if (this.cache.get(key) === entry) this.cache.delete(key);
       return this.cachedToken(repository, read);
     }
-    entry = this.mint(repository, read ? "read" : false);
+    entry = this.mint(repository, read ? "read" : "git").catch((error) => {
+      // Older installations may lack Checks and Commit statuses access.
+      if (read && error instanceof InvalidInstallationPermissions)
+        return this.mint(repository, "basic");
+      throw error;
+    });
     this.cache.set(key, entry);
     try {
-      return (await entry).token;
+      return await entry;
     } catch (error) {
       if (this.cache.get(key) === entry) this.cache.delete(key);
       throw error;

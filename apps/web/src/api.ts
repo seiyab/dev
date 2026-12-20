@@ -3,6 +3,7 @@ import { mutationOptions } from "@tanstack/preact-query";
 import type {
   AgentStatus,
   PullObservations,
+  WorkSession,
   ServiceListener,
   Layout,
   SessionAction,
@@ -37,7 +38,11 @@ export const resourcesQuery = ecq.query(
 );
 
 export const pullsQuery = ecq.query(
-  () => request<PullObservations>("/api/resources/pulls"),
+  () =>
+    request<{
+      observations: PullObservations;
+      links: Record<string, Pick<WorkSession, "pulls" | "linkRevision">>;
+    }>("/api/resources/pulls"),
   { key: "pulls" },
 );
 

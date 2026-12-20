@@ -21,6 +21,7 @@ export function registerTerminalWebSocket(
     authState,
     tmux,
     tmuxConfig,
+    linkSocket,
     workspaceDir,
     shell,
   }: {
@@ -29,6 +30,7 @@ export function registerTerminalWebSocket(
     authState: ReturnType<typeof createAuthState>;
     tmux: ReturnType<typeof createTmux>;
     tmuxConfig: string;
+    linkSocket: string;
     workspaceDir: string;
     shell: string;
   },
@@ -129,7 +131,19 @@ export function registerTerminalWebSocket(
                 tmuxConfig,
                 ...(workspace.get().terminals.find((t) => t.id === id)?.started
                   ? ["attach-session", "-t", `=${id}`]
-                  : ["new-session", "-A", "-s", id, "-c", directory, shell]),
+                  : [
+                      "new-session",
+                      "-A",
+                      "-s",
+                      id,
+                      "-e",
+                      "BOX_TERMINAL_ID=" + id,
+                      "-e",
+                      "BOX_LINK_SOCKET=" + linkSocket,
+                      "-c",
+                      directory,
+                      shell,
+                    ]),
               ],
               {
                 name: "xterm-256color",

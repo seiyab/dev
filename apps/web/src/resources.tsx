@@ -1,6 +1,6 @@
 import { ResourceBadge, ActionControl, StatusIcon } from "./resource-badge.js";
 import { serviceResource, type ResourceAction } from "./resource.js";
-import { pullResources, usePullObservations } from "./pulls.js";
+import { latestLinks, pullResources, usePullObservations } from "./pulls.js";
 import {
   pullUrl,
   type SessionAction,
@@ -37,10 +37,11 @@ export function Resources({
 }) {
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
-  const observations = usePullObservations(!!session?.pulls.length);
-  const pulls = pullResources(session?.pulls ?? [], observations);
+  const observations = usePullObservations(!!session);
+  const links = session && latestLinks(session, observations);
+  const pulls = pullResources(links?.pulls ?? [], observations);
   async function change(action: "link" | "unlink", input: string) {
-    if (!session || busy) return;
+    if (!session || !links || busy) return;
     setMessage("");
     setFailed(false);
     if (!pullUrl(input)) {
@@ -52,7 +53,7 @@ export function Resources({
       action,
       id: session.id,
       url: input,
-      linkRevision: session.linkRevision,
+      linkRevision: links.linkRevision,
     });
     if (ok) setUrl("");
     else setFailed(true);
