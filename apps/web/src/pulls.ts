@@ -12,11 +12,10 @@ import { pullsQuery, workspaceQuery } from "./api.js";
 import type { Resource, ResourceStatus } from "./resource.js";
 
 export type PullStatusQuery = { data?: PullObservations; isError: boolean };
-export function usePullObservations(enabled: boolean): PullStatusQuery {
+export function usePullObservations(): PullStatusQuery {
   const client = useQueryClient();
   const query = useQuery({
     ...pullsQuery(),
-    enabled,
     refetchInterval: 5000,
     retry: false,
     gcTime: 0,

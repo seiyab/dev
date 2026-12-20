@@ -416,7 +416,7 @@ function LoadedWorkbench({
       });
     }
   }
-  const observations = usePullObservations(initialState.sessions.length > 0);
+  const observations = usePullObservations();
   const session = initialState.sessions.find(
     (s) => s.id === initialState.selectedSessionId,
   );
