@@ -23,12 +23,26 @@ export interface TerminalResource {
   sessionId: string;
 }
 export interface WorkSession {
+  pulls: string[];
+  suppressedPulls?: string[];
+  linkRevision: number;
   id: string;
   name: string;
   directory: string;
   archived: boolean;
   layout: Layout;
 }
+// Link-only changes leave the layout revision untouched. Session IDs cannot
+// contain separators, and a new session has no links until its first edit.
+export function linkVersion(
+  sessions: Pick<WorkSession, "id" | "linkRevision">[],
+) {
+  return sessions
+    .filter((s) => s.linkRevision > 0)
+    .map((s) => s.id + ":" + s.linkRevision)
+    .join(",");
+}
+
 export interface AgentStatus {
   terminalId: string;
   sessionId: string;
@@ -36,12 +50,13 @@ export interface AgentStatus {
   since: number;
 }
 export type SessionAction =
+  | { action: "link" | "unlink"; id: string; url: string; linkRevision: number }
   | { action: "create"; name: string; directory: string }
   | { action: "rename"; id: string; name: string }
   | { action: "select"; id: string; terminalId?: string }
   | { action: "archive" | "delete"; id: string };
 export interface WorkspaceState {
-  version: 2;
+  version: 3;
   sessions: WorkSession[];
   selectedSessionId: string | null;
   revision: number;
@@ -146,4 +161,31 @@ export interface ServiceListener {
   port: number;
   canForward: boolean;
   forward?: PortForward;
+}
+
+export interface PullSummary {
+  title: string;
+  headOid: string;
+  state: "open" | "draft" | "merged" | "closed";
+  review:
+    "approved" | "changes requested" | "review required" | "none" | "unknown";
+  checks: "passed" | "failed" | "pending" | "none" | "unknown";
+}
+export type PullObservations = Record<
+  string,
+  { value?: PullSummary; observedAt?: number; error?: boolean }
+>;
+export function pullUrl(input: unknown) {
+  if (typeof input !== "string" || input.length > 240) return;
+  const match =
+    /^https:\/\/github\.com\/([\w-]+\/[\w-][\w.-]*)\/pull\/([1-9]\d*)\/?$/.exec(
+      input.trim(),
+    );
+  if (!match || match[1].length > 200 || Number(match[2]) > 2147483647) return;
+  const repo = match[1].toLowerCase();
+  return {
+    repo,
+    number: Number(match[2]),
+    url: "https://github.com/" + repo + "/pull/" + match[2],
+  };
 }

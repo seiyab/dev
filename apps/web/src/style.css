@@ -17,6 +17,7 @@
   --error: #b42318;
   --warning: #a15c07;
   --success: #16805d;
+  --completed: #7945b8;
 
   --terminal-background: var(--surface);
   --terminal-foreground: var(--text);

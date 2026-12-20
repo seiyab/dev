@@ -610,3 +610,128 @@ test("PAT provisioning isolates the credential and validates grants for Git and 
     await f.close();
   }
 });
+
+test("PR summaries verify identity, scope read tokens and bind checks to the head", async () => {
+  const f = await fixture();
+  try {
+    let mints = 0;
+    let head = "a".repeat(40);
+    const app = new GitHubApp("123", f.key, async (input, init) => {
+      if (String(input).endsWith("/access_tokens")) {
+        mints++;
+        const permissions = {
+          contents: "read",
+          pull_requests: "read",
+          statuses: "read",
+          checks: "read",
+        };
+        assert.deepEqual(JSON.parse(String(init?.body)), {
+          repository_ids: [7],
+          permissions,
+        });
+        return Response.json({
+          token,
+          permissions,
+          expires_at: new Date(Date.now() + 3600000).toISOString(),
+        });
+      }
+      if (String(input).endsWith("/repositories/7"))
+        return Response.json({
+          id: 7,
+          full_name: repository.id,
+          private: false,
+        });
+      assert.equal(String(input), "https://api.github.com/graphql");
+      assert.deepEqual(JSON.parse(String(init?.body)).variables, {
+        owner: "demo",
+        name: "repo",
+        number: 42,
+      });
+      return Response.json({
+        data: {
+          repository: {
+            databaseId: 7,
+            isPrivate: false,
+            pullRequest: {
+              title: "Fix",
+              state: "OPEN",
+              isDraft: false,
+              reviewDecision: "CHANGES_REQUESTED",
+              headRefOid: head,
+              commits: {
+                nodes: [
+                  {
+                    commit: {
+                      oid: "a".repeat(40),
+                      statusCheckRollup: { state: "FAILURE" },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      });
+    });
+    assert.deepEqual(await app.summary(repository, 42), {
+      title: "Fix",
+      state: "open",
+      review: "changes requested",
+      headOid: head,
+      checks: "failed",
+    });
+    head = "b".repeat(40);
+    assert.equal((await app.summary(repository, 42)).checks, "unknown");
+    assert.equal(mints, 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a rejected summary scope retries with PR read only and reports unknown checks", async () => {
+  const f = await fixture();
+  try {
+    const app = new GitHubApp("123", f.key, async (input, init) => {
+      if (String(input).endsWith("/access_tokens")) {
+        const { permissions } = JSON.parse(String(init?.body));
+        if (permissions.checks) return Response.json({}, { status: 422 });
+        assert.deepEqual(permissions, { pull_requests: "read" });
+        return Response.json({
+          permissions,
+          token,
+          expires_at: new Date(Date.now() + 3600000).toISOString(),
+        });
+      }
+      if (String(input).endsWith("/repositories/7"))
+        return Response.json({
+          id: 7,
+          full_name: repository.id,
+          private: false,
+        });
+      assert.doesNotMatch(
+        JSON.parse(String(init?.body)).query,
+        /statusCheckRollup/,
+      );
+      return Response.json({
+        data: {
+          repository: {
+            databaseId: 7,
+            isPrivate: false,
+            pullRequest: {
+              title: "Fix",
+              state: "OPEN",
+              isDraft: false,
+              headRefOid: "a".repeat(40),
+              reviewDecision: "APPROVED",
+            },
+          },
+        },
+      });
+    });
+    const result = await app.summary(repository, 42);
+    assert.equal(result.review, "approved");
+    assert.equal(result.checks, "unknown");
+  } finally {
+    await f.close();
+  }
+});

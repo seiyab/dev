@@ -1,3 +1,4 @@
+import { createConnection } from "node:net";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -7,6 +8,25 @@ import { isRepositoryId } from "./protocol.js";
 const usage =
   "Usage: box gh pr create --title TITLE [--body-file PATH] [--base BRANCH] [--draft] [--json]";
 const execute = promisify(execFile);
+function linkPull(path: string, terminalId: string, url: string) {
+  return new Promise<boolean>((resolve) => {
+    const socket = createConnection(path);
+    const timer = setTimeout(() => socket.destroy(), 5000);
+    let reply = "";
+    socket.on("connect", () =>
+      socket.write(JSON.stringify({ terminalId, url }) + "\n"),
+    );
+    socket.on("data", (chunk) => {
+      reply += chunk;
+      if (reply.length > 16) socket.destroy();
+    });
+    socket.on("error", () => socket.destroy());
+    socket.on("close", () => {
+      clearTimeout(timer);
+      resolve(reply === "ok");
+    });
+  });
+}
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
@@ -86,6 +106,12 @@ async function main() {
     draft,
   });
   console.log(json ? JSON.stringify(result) : result.url);
+  const { BOX_TERMINAL_ID: id, BOX_LINK_SOCKET: path } = process.env;
+  if (id && path && !(await linkPull(path, id, result.url).catch(() => false)))
+    console.error(
+      "box: Could not link PR to this session. Open Ctrl-g i and paste " +
+        result.url,
+    );
 }
 main().catch((error: unknown) => {
   console.error(

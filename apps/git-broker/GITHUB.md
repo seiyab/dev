@@ -37,10 +37,15 @@ Revoke unused credentials separately on GitHub.
 Set `WORKBENCH_GITHUB_AUTH=app` or leave it unset.
 
 Use a GitHub App installed on **only selected repositories**. For this stage grant
-repository **Contents: Read and write** and **Pull requests: Read and write**;
+repository **Contents: Read and write** and **Pull requests: Read and write**.
+For CI results also grant **Checks** and **Commit statuses** read access.
+If GitHub rejects the requested summary permissions with HTTP 422, the broker
+retries with Pull requests read access alone and displays CI as unknown.
+Automatic linking uses a separate confirmation of a successful submission
+from the same box within the last 30 seconds.
 Metadata read access is implicit. Approve the updated permissions on existing
 installations as well. The broker requests tokens scoped to one numeric repository
-ID at a time: Contents-only for Git transport, and Pull requests-only for PR operations. It does not request Workflows permission, so
+ID at a time: Contents-only for Git transport, and Pull requests-only for PR creation. Session summaries use a separate read-only token for Contents, Pull requests, Checks and Commit statuses. It does not request Workflows permission, so
 publishing workflow changes may be rejected by GitHub. No OAuth user login or
 webhook receiver is needed for these operations.
 

@@ -1,24 +1,24 @@
-import { useQuery } from "@tanstack/preact-query";
+import { ResourceBadge, ActionControl, StatusIcon } from "./resource-badge.js";
+import { serviceResource, type ResourceAction } from "./resource.js";
+import { pullResources, type PullStatusQuery } from "./pulls.js";
+import { ecq } from "@seiyab/ecq";
+import { useQuery, useQueryClient } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
-  ServiceListener,
   PortForward,
   TerminalResource,
+  SessionAction,
+  WorkSession,
 } from "@workbench/protocol";
 import { request, AuthenticationError, resourcesQuery } from "./api.js";
 import styles from "./resources.module.css";
 
-function endpoint(row: ServiceListener) {
-  const host =
-    row.address === "::"
-      ? "::1"
-      : row.address === "0.0.0.0"
-        ? "127.0.0.1"
-        : row.address;
-  return (host.includes(":") ? "[" + host + "]" : host) + ":" + row.port;
-}
 export function Resources({
   sessionId,
+  session,
+  act,
+  notice,
+  observations,
   terminals,
   open,
   inspect,
@@ -26,6 +26,10 @@ export function Resources({
   focus,
   onAuthRequired,
 }: {
+  session: WorkSession | undefined;
+  act: (action: SessionAction) => Promise<boolean>;
+  notice: string;
+  observations: PullStatusQuery;
   sessionId: string | null;
   terminals: TerminalResource[];
   open: boolean;
@@ -34,6 +38,22 @@ export function Resources({
   focus: (id: string) => void;
   onAuthRequired: () => void;
 }) {
+  const [failed, setFailed] = useState(false);
+  const pulls = pullResources(session?.pulls ?? [], observations);
+  async function unlink(url: string) {
+    if (!session || busy) return;
+    setMessage("");
+    setBusy(true);
+    const ok = await act({
+      action: "unlink",
+      id: session.id,
+      url,
+      linkRevision: session.linkRevision,
+    });
+    setFailed(!ok);
+    setBusy(false);
+  }
+  const queryClient = useQueryClient();
   const query = useQuery({
     ...resourcesQuery(),
     refetchInterval: 3000,
@@ -49,6 +69,7 @@ export function Resources({
   }, [query.error, onAuthRequired]);
   useEffect(() => {
     if (open) {
+      setFailed(false);
       setMessage("");
       dialog.current?.showModal();
     }
@@ -57,25 +78,49 @@ export function Resources({
     ? []
     : (query.data?.listeners.filter((row) => row.sessionId === sessionId) ??
       []);
-  async function toggle(row: ServiceListener) {
+  const resources = [...pulls, ...rows.map(serviceResource)];
+  async function run(action: ResourceAction) {
+    setFailed(false);
+    switch (action.type) {
+      case "open":
+        return; // Native anchor
+      case "focus":
+        return focus(action.terminalId);
+      case "unlink":
+        return unlink(action.url);
+      case "copy":
+        try {
+          await navigator.clipboard.writeText(action.text);
+          setMessage("Copied to clipboard");
+        } catch {
+          setMessage("Copy manually: " + action.text);
+        }
+        return;
+    }
+
     const path = "/api/sessions/" + sessionId + "/forwards";
     setMessage("");
     setBusy(true);
-    const tab = row.forward ? null : window.open("about:blank", "_blank");
+    const tab =
+      action.type === "stop-forward"
+        ? null
+        : window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
     try {
-      if (row.forward)
-        await request(path + "/" + row.forward.id, { method: "DELETE" });
+      if (action.type === "stop-forward")
+        await request(path + "/" + action.forwardId, { method: "DELETE" });
       else {
         const forward = await request<PortForward>(path, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ listenerId: row.id, mode: "http" }),
+          body: JSON.stringify({ listenerId: action.listenerId, mode: "http" }),
         });
         if (tab) tab.location.replace(forward.url);
         else setMessage("Forward ready. Use the Open link.");
       }
-      await query.refetch();
+      await queryClient.invalidateQueries({
+        queryKey: ecq.keyOf(resourcesQuery),
+      });
     } catch (error) {
       tab?.close();
       if (error instanceof AuthenticationError) onAuthRequired();
@@ -86,29 +131,20 @@ export function Resources({
   }
   return (
     <>
-      {rows.length > 0 && (
+      {resources.length > 0 && (
         <div class={styles.bar} aria-label="Session resources" role="region">
           <button onClick={inspect}>
             Resources <kbd>Ctrl-g i</kbd>
           </button>
-          {rows.slice(0, 3).map((row) =>
-            row.forward ? (
-              <a
-                key={row.id}
-                href={row.forward.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                :{row.port} ↗
-              </a>
-            ) : (
-              <button key={row.id} onClick={inspect}>
-                :{row.port} {row.processName}
-              </button>
-            ),
-          )}
-          {rows.length > 3 && (
-            <button onClick={inspect}>+{rows.length - 3}</button>
+          {resources.slice(0, 3).map((resource) => (
+            <ResourceBadge
+              key={resource.id}
+              resource={resource}
+              inspect={inspect}
+            />
+          ))}
+          {resources.length > 3 && (
+            <button onClick={inspect}>+{resources.length - 3}</button>
           )}
         </div>
       )}
@@ -123,6 +159,43 @@ export function Resources({
             <strong>Resource Inspector</strong>
             <button onClick={close}>Close</button>
           </header>
+          {failed && (
+            <p role="alert">{notice || "Could not update links. Try again."}</p>
+          )}
+          {resources.map((resource) => (
+            <section key={resource.id}>
+              <strong class={styles.heading}>
+                <StatusIcon status={resource.status} size={16} />
+                {resource.label} {resource.title}
+              </strong>
+              <div>
+                {resource.description}
+                {resource.observedAt && (
+                  <small>
+                    {" "}
+                    · Updated{" "}
+                    {new Date(resource.observedAt).toLocaleTimeString()}
+                  </small>
+                )}
+              </div>
+              <div class={styles.actions}>
+                {resource.actions.map((action) => (
+                  <ActionControl
+                    key={action.type}
+                    action={action}
+                    busy={busy}
+                    run={run}
+                    terminal={
+                      action.type === "focus"
+                        ? terminals.find((t) => t.id === action.terminalId)
+                            ?.title
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
           {!rows.length && (
             <p>
               {query.isError
@@ -132,44 +205,6 @@ export function Resources({
                   : "No TCP listeners in this session."}
             </p>
           )}
-          {rows.map((row) => (
-            <section key={row.id}>
-              <strong>{row.processName}</strong> <code>{endpoint(row)}</code>
-              <div class={styles.actions}>
-                <button onClick={() => focus(row.terminalId)}>
-                  Focus terminal ·{" "}
-                  {terminals.find((t) => t.id === row.terminalId)?.title ??
-                    row.terminalId}
-                </button>
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(endpoint(row));
-                      setMessage("Container address copied");
-                    } catch {
-                      setMessage("Copy the address shown above.");
-                    }
-                  }}
-                >
-                  Copy container address
-                </button>
-                {row.forward && (
-                  <a
-                    href={row.forward.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Open ↗
-                  </a>
-                )}
-                {row.canForward && (
-                  <button disabled={busy} onClick={() => void toggle(row)}>
-                    {row.forward ? "Stop forwarding" : "Open as HTTP"}
-                  </button>
-                )}
-              </div>
-            </section>
-          ))}
           <div role="status">{message}</div>
         </dialog>
       )}

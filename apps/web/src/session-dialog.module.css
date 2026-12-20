@@ -65,20 +65,14 @@
   margin-top: 16px;
 }
 
-.agentIcon {
+.agentIcon,
+.working {
   display: inline-grid;
   flex: none;
   place-items: center;
   width: 1em;
   height: 1em;
   border-radius: 50%;
-}
-
-.attention {
-  color: var(--warning);
-  border: 1px solid currentColor;
-  font-weight: 700;
-  line-height: 1;
 }
 
 .working {
@@ -97,4 +91,10 @@
   to {
     transform: rotate(1turn);
   }
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0;
 }

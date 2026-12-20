@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
-import { request } from "node:http";
+import { request, createServer as httpServer } from "node:http";
 import { test } from "node:test";
 import { WebSocket } from "ws";
 import { startBridge } from "../src/api/server.js";
 import {
   parseClientMessage,
+  linkVersion,
   type ClientMessage,
   type ServerMessage,
 } from "@workbench/protocol";
@@ -528,3 +529,108 @@ test(
     }
   },
 );
+
+test("PR submission links only the originating tmux session, including existing PRs", async () => {
+  const f = await fixture();
+  const env = { ...process.env };
+  let number = 41;
+  let confirmed = true;
+  const broker = httpServer((req, res) => {
+    const path = "/v1/repos/demo/repo/pulls";
+    if (req.url === path && req.method === "POST")
+      res.end(
+        JSON.stringify({
+          url: "https://github.com/demo/repo/pull/" + number,
+          number,
+          created: number === 41,
+        }),
+      );
+    else if (req.url === path + "/" + number + "/submitted")
+      res.end(JSON.stringify({ submitted: confirmed }));
+    else {
+      res.statusCode = 403;
+      res.end();
+    }
+  }).listen(0, "127.0.0.1");
+  await once(broker, "listening");
+  try {
+    process.env.BOX_BROKER_URL =
+      "http://127.0.0.1:" + (broker.address() as { port: number }).port;
+    process.env.BOX_CAPABILITY_FILE = join(f.dir, "capability");
+    writeFileSync(process.env.BOX_CAPABILITY_FILE, "a".repeat(64));
+    execFileSync("git", ["init", "-b", "box/local/test"], { cwd: f.dir });
+    execFileSync("git", ["remote", "add", "origin", "box::demo/repo"], {
+      cwd: f.dir,
+    });
+    const terminal = await attach(f);
+    async function api(path: string, body?: unknown) {
+      const response = await fetch(f.origin + "/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          Cookie: f.cookie,
+          Origin: f.origin,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      assert.ok(response.ok, path + " returned " + response.status);
+      return response.json();
+    }
+    const other = await api("sessions", {
+      action: "create",
+      name: "Other",
+      directory: ".",
+      revision: 0,
+    });
+    await (await attach(f, true, other.layout.activeId)).detach();
+    let attempt = 0;
+    async function submit() {
+      const marker = ++attempt;
+      terminal.send({
+        type: "input",
+        data:
+          join(process.cwd(), "apps/git-broker/bin/box") +
+          " gh pr create --title test --json; printf 'done_%s_%s\\n' " +
+          marker +
+          " $?\r",
+      });
+      await terminal.waitFor(() =>
+        terminal.output().includes("done_" + marker + "_0"),
+      );
+      return api("workspace");
+    }
+    const url = "https://github.com/demo/repo/pull/";
+    const fresh = await submit();
+    assert.deepEqual(fresh.sessions[0].pulls, [url + 41]);
+    assert.equal(fresh.revision, other.revision);
+    number = 42;
+    const found = await submit();
+    assert.deepEqual(found.sessions[0].pulls, [url + 41, url + 42]);
+    assert.deepEqual(found.sessions[1].pulls, []);
+    assert.equal((await submit()).sessions[0].linkRevision, 2);
+    const poll = await api("resources/pulls");
+    assert.deepEqual(Object.keys(poll).sort(), ["linkVersion", "observations"]);
+    assert.equal(poll.linkVersion, linkVersion(found.sessions));
+    assert.notEqual(poll.linkVersion, linkVersion(other.sessions));
+    await api("sessions", {
+      action: "unlink",
+      id: "default",
+      url: url + 42,
+      linkRevision: 2,
+    });
+    assert.deepEqual((await submit()).sessions[0].pulls, [url + 41]);
+    assert.notEqual(
+      (await api("resources/pulls")).linkVersion,
+      poll.linkVersion,
+    );
+    number = 43;
+    confirmed = false;
+    assert.deepEqual((await submit()).sessions[0].pulls, [url + 41]);
+    assert.match(terminal.output(), /Could not link PR/);
+    await terminal.detach();
+  } finally {
+    process.env = env;
+    broker.close();
+    await f.close();
+  }
+});

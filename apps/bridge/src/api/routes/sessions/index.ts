@@ -1,3 +1,5 @@
+import { updateLinks } from "../../state/links.js";
+import { pullCache } from "../../state/pulls.js";
 import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
@@ -5,6 +7,8 @@ import { resolve, relative, isAbsolute } from "node:path";
 import { bodyLimit } from "hono/body-limit";
 import {
   MAX_TERMINALS,
+  linkVersion,
+  pullUrl,
   paneIds,
   parseLayout,
   split,
@@ -27,6 +31,13 @@ export function registerUpdateSessions(
     workspaceDir: string;
   },
 ) {
+  const pulls = pullCache(() => workspace.get().sessions);
+  app.get("/api/resources/pulls", (c) =>
+    c.json({
+      observations: pulls.snapshot(),
+      linkVersion: linkVersion(workspace.get().sessions),
+    }),
+  );
   app.post("/api/sessions", bodyLimit({ maxSize: 4096 }), async (c) => {
     let body;
     try {
@@ -37,7 +48,12 @@ export function registerUpdateSessions(
     if (terminalState.deletingSession)
       return c.text("Session deletion in progress", 409);
     const state = workspace.get();
-    if (!body || body.revision !== state.revision)
+    if (
+      !body ||
+      (body.action !== "link" &&
+        body.action !== "unlink" &&
+        body.revision !== state.revision)
+    )
       return c.text(
         "Workspace changed in another client. Reload to continue.",
         409,
@@ -96,7 +112,15 @@ export function registerUpdateSessions(
           terminals: [...state.terminals, terminal],
           sessions: [
             ...state.sessions,
-            { id, name: body.name.trim(), directory, archived: false, layout },
+            {
+              id,
+              name: body.name.trim(),
+              directory,
+              archived: false,
+              pulls: [],
+              linkRevision: 0,
+              layout,
+            },
           ],
         }),
         201,
@@ -104,6 +128,35 @@ export function registerUpdateSessions(
     }
     const session = state.sessions.find((s) => s.id === body.id);
     if (!session) return c.text("Unknown session", 404);
+    if (body.action === "link" || body.action === "unlink") {
+      const item = pullUrl(body.url);
+      if (!item) return c.text("Enter a GitHub pull request URL", 400);
+      if (body.linkRevision !== session.linkRevision)
+        return c.text("Links changed. Reload to continue.", 409);
+      const add = body.action === "link";
+      if (session.pulls.includes(item.url) === add) return c.json(state);
+      let summary;
+      if (add) {
+        if (session.pulls.length >= 32)
+          return c.text("Session already has 32 pull requests", 400);
+        summary = await pulls.refresh(item.url);
+        if (!summary)
+          return c.text(
+            "PR unavailable. Check the URL and repository grant.",
+            400,
+          );
+      }
+      const current = workspace.get().sessions.find((s) => s.id === session.id);
+      if (
+        !current ||
+        current.linkRevision !== session.linkRevision ||
+        terminalState.deletingSession
+      )
+        return c.text("Links changed. Retry linking.", 409);
+      const updated = updateLinks(workspace, current, item.url, add);
+      if (summary) pulls.remember(item.url, summary);
+      return c.json(updated);
+    }
     if (body.action === "select") {
       let layout = session.layout;
       if (body.terminalId !== undefined) {

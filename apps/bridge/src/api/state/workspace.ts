@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import {
   parseLayout,
   validId,
+  pullUrl,
   MAX_TERMINALS,
   type WorkspaceState,
 } from "@workbench/protocol";
@@ -33,7 +34,7 @@ export function workspaceStore(stateDir: string, workspaceDir: string) {
 function createDefaultWorkspace(workspaceDir: string): WorkspaceState {
   // Reuse the original prototype's tmux session on upgrade.
   const state: WorkspaceState = {
-    version: 2,
+    version: 3,
     sessions: [],
     selectedSessionId: "default",
     revision: 0,
@@ -57,6 +58,8 @@ function createDefaultWorkspace(workspaceDir: string): WorkspaceState {
       name: "Default",
       directory: workspaceDir,
       archived: false,
+      pulls: [],
+      linkRevision: 0,
       layout: state.layout,
     },
   ];
@@ -79,7 +82,7 @@ function loadWorkspace(file: string, workspaceDir: string) {
 
   const stored = JSON.parse(content) as WorkspaceState;
   if (
-    ![1, 2].includes(stored.version) ||
+    ![1, 2, 3].includes(stored.version) ||
     !Number.isSafeInteger(stored.revision) ||
     stored.revision < 0 ||
     !Array.isArray(stored.terminals) ||
@@ -104,6 +107,8 @@ function loadWorkspace(file: string, workspaceDir: string) {
         name: "Default",
         directory: workspaceDir,
         archived: false,
+        pulls: [],
+        linkRevision: 0,
         layout,
       },
     ];
@@ -113,6 +118,12 @@ function loadWorkspace(file: string, workspaceDir: string) {
       sessionId: "default",
     }));
   }
+  if (stored.version !== 3 && Array.isArray(stored.sessions))
+    stored.sessions = stored.sessions.map((s) => ({
+      ...s,
+      pulls: [],
+      linkRevision: 0,
+    }));
   if (
     !Array.isArray(stored.sessions) ||
     stored.sessions.length > 64 ||
@@ -120,6 +131,17 @@ function loadWorkspace(file: string, workspaceDir: string) {
     stored.sessions.some(
       (s) =>
         !validId(s.id) ||
+        !Number.isSafeInteger(s.linkRevision) ||
+        s.linkRevision < 0 ||
+        !Array.isArray(s.pulls) ||
+        s.pulls.length > 32 ||
+        (s.suppressedPulls !== undefined &&
+          (!Array.isArray(s.suppressedPulls) ||
+            s.suppressedPulls.some(
+              (url) => pullUrl(url)?.url !== url || s.pulls.includes(url),
+            ))) ||
+        new Set(s.pulls).size !== s.pulls.length ||
+        s.pulls.some((url) => pullUrl(url)?.url !== url) ||
         typeof s.name !== "string" ||
         !s.name.trim() ||
         s.name.length > 80 ||
@@ -156,6 +178,6 @@ function loadWorkspace(file: string, workspaceDir: string) {
     ) !== JSON.stringify(layout)
   )
     throw new Error("Invalid selected layout");
-  const state: WorkspaceState = { ...stored, version: 2, layout };
-  return { state, migrated: (stored.version as number) === 1 };
+  const state: WorkspaceState = { ...stored, version: 3, layout };
+  return { state, migrated: stored.version !== 3 };
 }

@@ -51,3 +51,60 @@
   flex-wrap: wrap;
   margin-top: 10px;
 }
+.actions a {
+  overflow-wrap: anywhere;
+}
+.bar a {
+  white-space: nowrap;
+}
+.badge,
+.heading,
+.actions button,
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.heading {
+  display: flex;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+.badge {
+  font-size: 13px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.bar button {
+  white-space: nowrap;
+}
+.bar a:hover {
+  text-decoration: underline;
+}
+.inspector svg {
+  flex: none;
+}
+.inspector section {
+  overflow-wrap: anywhere;
+}
+.inspector section div {
+  font-size: 13px;
+  color: var(--muted);
+}
+.attention {
+  color: var(--error);
+}
+.pending {
+  color: var(--warning);
+}
+.success,
+.active {
+  color: var(--success);
+}
+.inactive,
+.unknown {
+  color: var(--muted);
+}
+.completed {
+  color: var(--completed);
+}

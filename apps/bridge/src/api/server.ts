@@ -1,3 +1,4 @@
+import { startLinkServer } from "./state/links.js";
 import { registerForwards } from "./forwards.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
@@ -118,6 +119,14 @@ export function startBridge(config: BridgeConfig) {
     tmux,
     workspaceDir: config.workspaceDir,
   });
+  const links = startLinkServer(
+    config.stateDir,
+    workspace,
+    async (id) =>
+      (await tmux.running(id)) &&
+      !terminalState.deleting.has(id) &&
+      !terminalState.deletingSession,
+  );
   registerUpdateLayout(app, { workspace, terminalState });
   registerCreateTerminal(app, { workspace, terminalState });
   registerTerminal(app, { workspace, terminalState, tmux });
@@ -128,6 +137,7 @@ export function startBridge(config: BridgeConfig) {
     authState,
     tmux,
     tmuxConfig,
+    linkSocket: links.path,
     workspaceDir: config.workspaceDir,
     shell: config.shell,
   });
@@ -147,6 +157,7 @@ export function startBridge(config: BridgeConfig) {
   return {
     server,
     close: async () => {
+      links.close();
       agents.close();
       closeForwards();
       for (const detach of terminalState.controllers.values()) detach();

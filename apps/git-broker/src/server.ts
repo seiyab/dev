@@ -181,7 +181,33 @@ export async function startGitBroker(config: BrokerConfig) {
     c.set("box", box);
     await next();
   });
+  // Confirm a successful create/find without requiring a second GitHub call
+  // or granting the bridge access to the broker audit log.
+  const submissions = new Map<string, number>();
+  const submissionKey = (box: Box, repo: string, number: number) =>
+    JSON.stringify([box.id, repo.toLowerCase(), number]);
+  app.get("/v1/repos/:owner/:repo/pulls/:number/submitted", (c) => {
+    const box = c.get("box");
+    const repo = c.req.param("owner") + "/" + c.req.param("repo");
+    if (!box.repositories.some((id) => id.toLowerCase() === repo.toLowerCase()))
+      return c.text("Repository unavailable", 403);
+    const key = submissionKey(box, repo, Number(c.req.param("number")));
+    return c.json({ submitted: (submissions.get(key) ?? 0) > Date.now() });
+  });
   // Typed context below carries only the server-derived grant, never a client box ID.
+  app.get("/v1/repos/:owner/:repo/pulls/:number", async (c) => {
+    const slug = c.req.param("owner") + "/" + c.req.param("repo");
+    const id = c
+      .get("box")
+      .repositories.find((r) => r.toLowerCase() === slug.toLowerCase());
+    const upstream = id && repositories.get(id);
+    if (!upstream || !upstream.summary)
+      return c.text("Repository unavailable", 403);
+    const number = Number(c.req.param("number"));
+    if (!Number.isInteger(number) || number < 1 || number > 2147483647)
+      return c.text("Invalid PR number", 400);
+    return c.json(await upstream.summary(number));
+  });
   const api = new Hono<{ Variables: { box: Box } }>();
   api.use("*", async (c, next) => {
     // Parent middleware sets the grant before this sub-app runs.
@@ -361,6 +387,10 @@ export async function startGitBroker(config: BrokerConfig) {
         }) + "\n",
         { mode: 0o600 },
       );
+      const now = Date.now();
+      for (const [key, expires] of submissions)
+        if (expires <= now) submissions.delete(key);
+      submissions.set(submissionKey(box, id, result.number), now + 30000);
       return c.json(result);
     });
   });

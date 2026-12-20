@@ -2,6 +2,7 @@ import { ecq } from "@seiyab/ecq";
 import { mutationOptions } from "@tanstack/preact-query";
 import type {
   AgentStatus,
+  PullObservations,
   ServiceListener,
   Layout,
   SessionAction,
@@ -33,6 +34,15 @@ export const workspaceQuery = ecq.query(
 export const resourcesQuery = ecq.query(
   () => request<{ listeners: ServiceListener[] }>("/api/resources"),
   { key: "resources" },
+);
+
+export const pullsQuery = ecq.query(
+  () =>
+    request<{
+      observations: PullObservations;
+      linkVersion: string;
+    }>("/api/resources/pulls"),
+  { key: "pulls" },
 );
 
 export const agentsQuery = ecq.query(
