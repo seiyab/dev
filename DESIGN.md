@@ -150,11 +150,8 @@ docking. Moving panes between tabs can follow the core prototype.
   its resources.
 - Shell exit: automatically close its pane; keep the work session, even if empty.
 - Session switch: save pending edits, detach views, and preserve shells and layouts.
-- Session archive: hide the context without terminating its shells; reopening
-  unarchives it and restores its layout.
 - Session delete: explicitly confirm termination of all of its terminals and remove
   its metadata, leaving project files intact.
-- Session reopen: restore layout and reattach available terminal resources.
 - Container restart: running processes end. Preserve metadata and display
   unavailable terminals honestly. Ended terminal panes close on attachment;
   starting a replacement shell requires an explicit new-terminal action.

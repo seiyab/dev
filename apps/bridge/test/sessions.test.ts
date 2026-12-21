@@ -44,7 +44,6 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
         id: "default",
         name: "Default",
         directory: dir,
-        archived: false,
         pulls: [],
         linkRevision: 0,
         layout,
@@ -237,23 +236,13 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     );
     // A pane belonging to any session protects its terminal, even when that session is inactive.
     assert.equal((await api("terminals/terminal", "DELETE")).status, 409);
-    state = await (
-      await api("sessions", "POST", {
-        action: "archive",
-        id,
-        revision: state.revision,
-      })
-    ).json();
-    assert.equal(state.selectedSessionId, "default");
-    assert.equal(state.sessions.find((s) => s.id === id)?.archived, true);
-    state = await (
-      await api("sessions", "POST", {
-        action: "select",
-        id,
-        revision: state.revision,
-      })
-    ).json();
-    assert.equal(state.sessions.find((s) => s.id === id)?.archived, false);
+    writeFileSync(
+      join(dir, "workspace.json"),
+      JSON.stringify({
+        ...state,
+        sessions: state.sessions.map((s) => ({ ...s, archived: s.id !== id })),
+      }),
+    );
     assert.deepEqual(workspaceStore(dir, root).get(), state);
     state = await (
       await api("sessions", "POST", {

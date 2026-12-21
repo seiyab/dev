@@ -1,14 +1,16 @@
 import { ecq } from "@seiyab/ecq";
 import { render } from "preact";
-import { useCallback, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import {
   QueryClient,
   QueryClientProvider,
   useMutation,
   useQuery,
-  useQueryClient,
+  QueryCache,
+  MutationCache,
 } from "@tanstack/preact-query";
 import {
+  AuthenticationError,
   loginMutationOptions,
   authSessionQuery,
   workspaceQuery,
@@ -18,14 +20,10 @@ import styles from "./main.module.css";
 import "./style.css";
 
 function App() {
-  const queryClient = useQueryClient();
   const session = useQuery(authSessionQuery());
   const [key, setKey] = useState("");
   const loginMutation = useMutation(loginMutationOptions);
-  const onAuthRequired = useCallback(() => {
-    queryClient.removeQueries({ queryKey: ecq.keyOf(workspaceQuery) });
-    queryClient.setQueryData(authSessionQuery().queryKey, false);
-  }, [queryClient]);
+
   function login(event: SubmitEvent) {
     event.preventDefault();
     loginMutation.mutate(key, { onSuccess: () => setKey("") });
@@ -82,6 +80,8 @@ function App() {
 // Layouts are edited locally with revision-checked saves. Refetch only when
 // requested, and never retry or defer writes that may already have succeeded.
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       retry: false,
@@ -100,3 +100,12 @@ render(
   </QueryClientProvider>,
   document.getElementById("app")!,
 );
+
+function onAuthRequired() {
+  queryClient.removeQueries({ queryKey: ecq.keyOf(workspaceQuery) });
+  queryClient.setQueryData(authSessionQuery().queryKey, false);
+}
+
+function onError(error: unknown) {
+  if (error instanceof AuthenticationError) onAuthRequired();
+}

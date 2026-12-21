@@ -8,7 +8,7 @@ import {
   type WorkSession,
   type SessionAction,
 } from "@workbench/protocol";
-import { agentsQuery, AuthenticationError } from "./api.js";
+import { agentsQuery } from "./api.js";
 import styles from "./session-dialog.module.css";
 
 export type SessionDialogInitialView =
@@ -17,7 +17,6 @@ export type SessionDialogInitialView =
 export function SessionDialog({
   initialView,
   sessions,
-  onAuthRequired,
   selectedId,
   close,
   act,
@@ -26,7 +25,6 @@ export function SessionDialog({
 }: {
   initialView: SessionDialogInitialView;
   sessions: WorkSession[];
-  onAuthRequired: () => void;
   selectedId: string | null;
   close: () => void;
   act: (action: SessionAction) => Promise<boolean>;
@@ -43,7 +41,6 @@ export function SessionDialog({
   );
   const [target, setTarget] = useState<WorkSession | undefined>(selected);
   const [query, setQuery] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
   const [name, setName] = useState(
     initialView === "rename-session" ? (selected?.name ?? "") : "",
   );
@@ -56,9 +53,6 @@ export function SessionDialog({
     gcTime: 0,
   });
   const agents = agentQuery.isError ? [] : (agentQuery.data ?? []);
-  useEffect(() => {
-    if (agentQuery.error instanceof AuthenticationError) onAuthRequired();
-  }, [agentQuery.error, onAuthRequired]);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -85,6 +79,15 @@ export function SessionDialog({
   function showCreateForm() {
     setName("");
     setView("create-session");
+  }
+  function showRenameForm(session: WorkSession) {
+    setTarget(session);
+    setName(session.name);
+    setView("rename-session");
+  }
+  function showDeleteForm(session: WorkSession) {
+    setTarget(session);
+    setView("delete");
   }
   function handleKeyDown(event: KeyboardEvent) {
     const controlBracket =
@@ -133,6 +136,17 @@ export function SessionDialog({
         event.preventDefault();
         showCreateForm();
         break;
+      case "r":
+      case "d": {
+        if (!(event.target instanceof HTMLElement)) return;
+        const row = event.target.closest<HTMLElement>("[data-session-id]");
+        const session = sessions.find((s) => s.id === row?.dataset.sessionId);
+        if (!session) return;
+        event.preventDefault();
+        if (event.key === "r") showRenameForm(session);
+        else showDeleteForm(session);
+        break;
+      }
       case "j":
       case "k": {
         event.preventDefault();
@@ -198,18 +212,11 @@ export function SessionDialog({
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
           />
-          <button
-            disabled={busy}
-            onClick={() => setShowArchived((value) => !value)}
-          >
-            {showArchived ? "Hide archived sessions" : "Show archived sessions"}
-          </button>
           <div ref={list} class={styles.list}>
             {sessions
-              .filter((s) => showArchived || !s.archived)
               .map((s) => ({
                 s,
-                pulls: pullResources(s.pulls, observations, s.archived),
+                pulls: pullResources(s.pulls, observations),
               }))
               .filter(({ s, pulls }) =>
                 `${s.name} ${s.directory} ${pulls
@@ -242,7 +249,7 @@ export function SessionDialog({
                     ? "Codex working"
                     : undefined;
                 return (
-                  <div class={styles.row} key={s.id}>
+                  <div class={styles.row} key={s.id} data-session-id={s.id}>
                     <button
                       disabled={busy}
                       class={styles.select}
@@ -260,7 +267,7 @@ export function SessionDialog({
                     >
                       <span class={styles.sessionTitle}>
                         <span>
-                          {s.archived ? "Reopen" : "Switch to"} {s.name}
+                          Switch to {s.name}
                           {s.id === selectedId ? " (current)" : ""}
                         </span>
                         {status && (
@@ -280,40 +287,21 @@ export function SessionDialog({
                           ))}
                         </span>
                       )}
-                      <small>
-                        {s.directory}
-                        {s.archived ? " · Archived" : ""}
-                      </small>
+                      <small>{s.directory}</small>
                     </button>
                     <button
                       disabled={busy}
                       aria-label={`Rename ${s.name}`}
-                      onClick={() => {
-                        setTarget(s);
-                        setName(s.name);
-                        setView("rename-session");
-                      }}
+                      aria-keyshortcuts="r"
+                      onClick={() => showRenameForm(s)}
                     >
                       Rename
                     </button>
-                    {!s.archived && (
-                      <button
-                        disabled={busy}
-                        aria-label={`Archive ${s.name}`}
-                        onClick={() =>
-                          void submit({ action: "archive", id: s.id })
-                        }
-                      >
-                        Archive
-                      </button>
-                    )}
                     <button
                       disabled={busy}
                       aria-label={`Delete ${s.name}`}
-                      onClick={() => {
-                        setTarget(s);
-                        setView("delete");
-                      }}
+                      aria-keyshortcuts="d"
+                      onClick={() => showDeleteForm(s)}
                     >
                       Delete
                     </button>

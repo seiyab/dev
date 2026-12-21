@@ -2,7 +2,7 @@ import { ResourceBadge, ActionControl, StatusIcon } from "./resource-badge.js";
 import { serviceResource, type ResourceAction } from "./resource.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
 import { ecq } from "@seiyab/ecq";
-import { useQuery, useQueryClient } from "@tanstack/preact-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   PortForward,
@@ -10,7 +10,7 @@ import type {
   SessionAction,
   WorkSession,
 } from "@workbench/protocol";
-import { request, AuthenticationError, resourcesQuery } from "./api.js";
+import { request, resourcesQuery } from "./api.js";
 import styles from "./resources.module.css";
 
 export function Resources({
@@ -24,7 +24,6 @@ export function Resources({
   inspect,
   close,
   focus,
-  onAuthRequired,
 }: {
   session: WorkSession | undefined;
   act: (action: SessionAction) => Promise<boolean>;
@@ -36,7 +35,6 @@ export function Resources({
   inspect: () => void;
   close: () => void;
   focus: (id: string) => void;
-  onAuthRequired: () => void;
 }) {
   const [failed, setFailed] = useState(false);
   const pulls = pullResources(session?.pulls ?? [], observations);
@@ -65,9 +63,6 @@ export function Resources({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (query.error instanceof AuthenticationError) onAuthRequired();
-  }, [query.error, onAuthRequired]);
-  useEffect(() => {
     if (open) {
       setFailed(false);
       setMessage("");
@@ -79,6 +74,18 @@ export function Resources({
     : (query.data?.listeners.filter((row) => row.sessionId === sessionId) ??
       []);
   const resources = [...pulls, ...rows.map(serviceResource)];
+  const path = "/api/sessions/" + sessionId + "/forwards";
+  const stopForward = useMutation({
+    mutationFn: (id: string) => request(path + "/" + id, { method: "DELETE" }),
+  });
+  const startForward = useMutation({
+    mutationFn: (listenerId: string) =>
+      request<PortForward>(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listenerId, mode: "http" }),
+      }),
+  });
   async function run(action: ResourceAction) {
     setFailed(false);
     switch (action.type) {
@@ -98,7 +105,6 @@ export function Resources({
         return;
     }
 
-    const path = "/api/sessions/" + sessionId + "/forwards";
     setMessage("");
     setBusy(true);
     const tab =
@@ -108,13 +114,9 @@ export function Resources({
     if (tab) tab.opener = null;
     try {
       if (action.type === "stop-forward")
-        await request(path + "/" + action.forwardId, { method: "DELETE" });
+        await stopForward.mutateAsync(action.forwardId);
       else {
-        const forward = await request<PortForward>(path, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ listenerId: action.listenerId, mode: "http" }),
-        });
+        const forward = await startForward.mutateAsync(action.listenerId);
         if (tab) tab.location.replace(forward.url);
         else setMessage("Forward ready. Use the Open link.");
       }
@@ -123,7 +125,6 @@ export function Resources({
       });
     } catch (error) {
       tab?.close();
-      if (error instanceof AuthenticationError) onAuthRequired();
       setMessage((error as Error).message);
     } finally {
       setBusy(false);
