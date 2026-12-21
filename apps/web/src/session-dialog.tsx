@@ -11,11 +11,11 @@ import {
 import { agentsQuery, AuthenticationError } from "./api.js";
 import styles from "./session-dialog.module.css";
 
-export type SessionDialogMode =
+export type SessionDialogInitialView =
   "sessions" | "create-session" | "rename-session";
 
 export function SessionDialog({
-  mode,
+  initialView,
   sessions,
   onAuthRequired,
   selectedId,
@@ -24,7 +24,7 @@ export function SessionDialog({
   notice,
   observations,
 }: {
-  mode: SessionDialogMode;
+  initialView: SessionDialogInitialView;
   sessions: WorkSession[];
   onAuthRequired: () => void;
   selectedId: string | null;
@@ -38,12 +38,14 @@ export function SessionDialog({
   const list = useRef<HTMLDivElement>(null);
   const create = useRef<HTMLButtonElement>(null);
   const selected = sessions.find((s) => s.id === selectedId);
-  const [view, setView] = useState<SessionDialogMode | "delete">(mode);
+  const [view, setView] = useState<SessionDialogInitialView | "delete">(
+    initialView,
+  );
   const [target, setTarget] = useState<WorkSession | undefined>(selected);
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [name, setName] = useState(
-    mode === "rename-session" ? (selected?.name ?? "") : "",
+    initialView === "rename-session" ? (selected?.name ?? "") : "",
   );
   const [directory, setDirectory] = useState(selected?.directory ?? ".");
   const [busy, setBusy] = useState(false);
