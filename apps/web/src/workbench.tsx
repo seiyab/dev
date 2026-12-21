@@ -3,7 +3,6 @@ import { Resources } from "./resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
-  AuthenticationError,
   createTerminalMutationOptions,
   deleteTerminalMutationOptions,
   saveLayoutMutationOptions,
@@ -139,9 +138,6 @@ function Picker({
 
 export function Workbench({ onAuthRequired }: { onAuthRequired: () => void }) {
   const workspace = useQuery(workspaceQuery());
-  useEffect(() => {
-    if (workspace.error instanceof AuthenticationError) onAuthRequired();
-  }, [workspace.error, onAuthRequired]);
   if (!workspace.data) {
     return <p role="status">Loading workspace… {workspace.error?.message}</p>;
   }
@@ -191,9 +187,6 @@ function LoadedWorkbench({
     modeRef.current = next;
     setMode(next);
   }, []);
-  function onMutationError(error: Error) {
-    if (error instanceof AuthenticationError) onAuthRequired();
-  }
   function currentResources() {
     // Mutation continuations can run before the query observer rerenders.
     return (
@@ -204,22 +197,10 @@ function LoadedWorkbench({
         ) ?? []
     );
   }
-  const saveLayout = useMutation({
-    ...saveLayoutMutationOptions,
-    onError: onMutationError,
-  });
-  const createTerminal = useMutation({
-    ...createTerminalMutationOptions,
-    onError: onMutationError,
-  });
-  const mutateSession = useMutation({
-    ...sessionMutationOptions,
-    onError: onMutationError,
-  });
-  const deleteTerminal = useMutation({
-    ...deleteTerminalMutationOptions,
-    onError: onMutationError,
-  });
+  const saveLayout = useMutation(saveLayoutMutationOptions);
+  const createTerminal = useMutation(createTerminalMutationOptions);
+  const mutateSession = useMutation(sessionMutationOptions);
+  const deleteTerminal = useMutation(deleteTerminalMutationOptions);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -291,7 +272,6 @@ function LoadedWorkbench({
           { throwOnError: true },
         )
         .catch((error: Error) => {
-          if (error instanceof AuthenticationError) onAuthRequired();
           setNotice(error.message);
         });
   }
@@ -384,7 +364,6 @@ function LoadedWorkbench({
       }
       return true;
     } catch (error) {
-      onMutationError(error as Error);
       setNotice((error as Error).message);
       return false;
     } finally {
@@ -710,7 +689,6 @@ function LoadedWorkbench({
           open={dialog === "resources"}
           inspect={() => openPicker("resources")}
           close={closeDialog}
-          onAuthRequired={onAuthRequired}
           focus={(id) => {
             closeDialog();
             if (paneIds(layoutRef.current?.root ?? null).includes(id))
@@ -737,7 +715,6 @@ function LoadedWorkbench({
                 ? { ...session, layout }
                 : session,
             )}
-            onAuthRequired={onAuthRequired}
             selectedId={initialState.selectedSessionId}
             close={closeDialog}
             act={sessionAction}
