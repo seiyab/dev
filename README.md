@@ -116,12 +116,11 @@ picker shows all linked PRs and supports searching by repository, number or titl
 Open a PR in a new tab or **Unlink** it in the inspector. Unlinking only removes
 the reference from this session. Each session can save up to 32 PRs.
 
-The session picker offers rename, archive, and delete. **Archive** hides a session
-from the normal list while preserving its shells and layout. Choose **Show archived
-sessions**, then **Reopen**, to restore it. **Delete** asks for confirmation, terminates
-all of that session's terminals (including detached ones), and removes its metadata.
-It leaves project files intact. Archiving or deleting the selected session switches
-to another unarchived session, or shows an empty session chooser if none remain.
+In the session picker, press `r` to rename the focused session or `d` to open
+the delete confirmation. Deleting a session terminates all its terminals
+(including detached ones) and removes its metadata. Project files stay intact.
+Deleting the selected session switches to another session or shows the empty
+session chooser if none remain.
 
 Existing workspace metadata is automatically migrated to version 2 as a **Default**
 session, preserving terminal IDs and layout. All sessions share the container and
@@ -343,7 +342,7 @@ authentication, upgrade rejection, independent terminals, layout validation and
 revision conflicts, bridge restart, explicit recreation, resize, reconnect, and
 high-output flow control. Browser tests use the production frontend and verify
 keyboard splits, focus, resizing, zoom, prefix passthrough, reload persistence,
-detached terminals, directory sessions, archive/reopen/delete, and an unsaved nvim buffer. Browser tests require nvim.
+detached terminals, directory sessions, rename/delete, and an unsaved nvim buffer. Browser tests require nvim.
 
 Multiple tabs, worktree integration, mouse-drag resizing, configurable bindings,
 controller takeover, PWA installation, and scoped GitHub publishing are later

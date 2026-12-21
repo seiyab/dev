@@ -29,7 +29,6 @@ export interface WorkSession {
   id: string;
   name: string;
   directory: string;
-  archived: boolean;
   layout: Layout;
 }
 // Link-only changes leave the layout revision untouched. Session IDs cannot
@@ -54,7 +53,7 @@ export type SessionAction =
   | { action: "create"; name: string; directory: string }
   | { action: "rename"; id: string; name: string }
   | { action: "select"; id: string; terminalId?: string }
-  | { action: "archive" | "delete"; id: string };
+  | { action: "delete"; id: string };
 export interface WorkspaceState {
   version: 3;
   sessions: WorkSession[];

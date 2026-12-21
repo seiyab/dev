@@ -556,12 +556,12 @@ test("session picker supports keyboard navigation, search, and creation", async 
   await page.keyboard.press("n");
   const name = picker.getByLabel("Session name");
   await expect(name).toBeFocused();
-  await name.fill("jnk");
+  await name.fill("jnkrd");
   await page.keyboard.press("Enter");
   await expect(picker).toHaveCount(0);
 
   await prefix(page, "s");
-  const created = picker.getByRole("button", { name: /^Switch to jnk/ });
+  const created = picker.getByRole("button", { name: /^Switch to jnkrd/ });
   await expect(created).toBeFocused();
   await page.keyboard.press("k");
   await expect(original).toBeFocused();
@@ -570,8 +570,8 @@ test("session picker supports keyboard navigation, search, and creation", async 
   await page.keyboard.press("/");
   const filter = picker.getByRole("textbox", { name: "Filter sessions" });
   await expect(filter).toBeFocused();
-  await page.keyboard.type("jnk");
-  await expect(filter).toHaveValue("jnk");
+  await page.keyboard.type("jnkrd");
+  await expect(filter).toHaveValue("jnkrd");
   await expect(original).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(created).toBeFocused();
@@ -639,47 +639,15 @@ test("directory sessions preserve independent shells, layouts, and selection", a
   ).toHaveCount(1);
 });
 
-test("sessions can be renamed, archived, reopened, and explicitly deleted", async ({
-  page,
-}) => {
-  await command(
-    page,
-    "export SESSION_MARKER=survives_archive; touch session-file",
-  );
+test("session shortcuts rename and confirm deletion", async ({ page }) => {
+  await command(page, "touch session-file");
   await prefix(page, "s");
-  await page
-    .getByRole("button", { name: "Rename Default", exact: true })
-    .click();
+  await page.getByRole("button", { name: /Switch to Default/ }).press("r");
   await page.getByLabel("Session name").fill("Renamed");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await prefix(page, "s");
-  await page
-    .getByRole("button", { name: "Archive Renamed", exact: true })
-    .click();
-  await expect(page.locator("[data-pane-id]")).toHaveCount(0);
-  await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Choose a work session" }),
-  ).toBeVisible();
-  await prefix(page, "s");
-  await expect(
-    page.getByRole("button", { name: /Reopen Renamed/ }),
-  ).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Show archived sessions" }).click();
-  await page.getByRole("button", { name: /Reopen Renamed/ }).click();
-  await expect(page.locator("[data-pane-id]").getByRole("status")).toHaveText(
-    "Connected",
-  );
-  await command(page, "echo MARKER_$SESSION_MARKER");
-  await expect(page.locator(".xterm-rows")).toContainText(
-    "MARKER_survives_archive",
-  );
-  await prefix(page, "s");
-  await page
-    .getByRole("button", { name: "Delete Renamed", exact: true })
-    .click();
+  await page.getByRole("button", { name: /Switch to Renamed/ }).press("d");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("button", { name: "Delete Renamed", exact: true })

@@ -67,10 +67,8 @@ function describe(p: PullSummary) {
 function summarize(
   observation: PullObservations[string] | undefined,
   failed: boolean,
-  archived: boolean,
   now: number,
 ) {
-  if (archived) return "Refresh paused";
   if (failed || observation?.error) return "Status unavailable";
   if (!observation?.value) return "Checking…";
   if (!observation.observedAt || now - observation.observedAt > 180000)
@@ -81,7 +79,6 @@ function summarize(
 export function pullResources(
   urls: string[],
   query: PullStatusQuery,
-  archived = false,
   now = Date.now(),
 ): Resource[] {
   const items = urls.map((url) => pullUrl(url)!);
@@ -89,7 +86,7 @@ export function pullResources(
   return items
     .map(({ url, repo, number }) => {
       const observation = query.data?.[url];
-      const result = summarize(observation, query.isError, archived, now);
+      const result = summarize(observation, query.isError, now);
       const pull = typeof result === "string" ? undefined : result;
       const [status, rank] = pullStatus(pull);
       const resource: Resource = {
