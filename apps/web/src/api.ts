@@ -50,24 +50,24 @@ export const agentsQuery = ecq.query(
   { key: "agents" },
 );
 
-export const sessionQuery = ecq.query(
+export const authSessionQuery = ecq.query(
   async () => {
     try {
-      await request<unknown>("/api/session");
+      await request<unknown>("/api/auth/session");
       return true;
     } catch (error) {
       if (error instanceof AuthenticationError) return false;
       throw new Error("Bridge unavailable");
     }
   },
-  { key: "session" },
+  { key: "authSession" },
 );
 
 export const loginMutationOptions = mutationOptions({
   mutationFn: async (key: string) => {
     let response: Response;
     try {
-      response = await fetch("/api/login", {
+      response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),
@@ -78,7 +78,7 @@ export const loginMutationOptions = mutationOptions({
     if (!response.ok) throw new Error(await response.text());
   },
   onSuccess: (_data, _variables, _onMutateResult, { client }) => {
-    client.setQueryData(sessionQuery().queryKey, true);
+    client.setQueryData(authSessionQuery().queryKey, true);
   },
 });
 

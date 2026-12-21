@@ -14,7 +14,7 @@ export function registerLogin(
     secureCookie: boolean;
   },
 ) {
-  app.post("/api/login", bodyLimit({ maxSize: 1024 }), async (c) => {
+  app.post("/api/auth/login", bodyLimit({ maxSize: 1024 }), async (c) => {
     authState.loginAttempts = authState.loginAttempts.filter(
       (at) => at > Date.now() - 60_000,
     );

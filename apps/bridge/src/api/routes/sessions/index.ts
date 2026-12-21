@@ -1,5 +1,5 @@
 import { updateLinks } from "../../state/links.js";
-import { pullCache } from "../../state/pulls.js";
+import type { pullCache } from "../../state/pulls.js";
 import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
@@ -7,7 +7,6 @@ import { resolve, relative, isAbsolute } from "node:path";
 import { bodyLimit } from "hono/body-limit";
 import {
   MAX_TERMINALS,
-  linkVersion,
   pullUrl,
   paneIds,
   parseLayout,
@@ -20,24 +19,19 @@ import type { createTmux } from "../../tmux.js";
 export function registerUpdateSessions(
   app: Hono,
   {
+    pulls,
     workspace,
     terminalState,
     tmux,
     workspaceDir,
   }: {
+    pulls: ReturnType<typeof pullCache>;
     workspace: ReturnType<typeof workspaceStore>;
     terminalState: ReturnType<typeof createTerminalState>;
     tmux: ReturnType<typeof createTmux>;
     workspaceDir: string;
   },
 ) {
-  const pulls = pullCache(() => workspace.get().sessions);
-  app.get("/api/resources/pulls", (c) =>
-    c.json({
-      observations: pulls.snapshot(),
-      linkVersion: linkVersion(workspace.get().sessions),
-    }),
-  );
   app.post("/api/sessions", bodyLimit({ maxSize: 4096 }), async (c) => {
     let body;
     try {

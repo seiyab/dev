@@ -6,10 +6,8 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { Duplex } from "node:stream";
-import type { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import type { ServiceListener, TerminalResource } from "@workbench/protocol";
-import { discover } from "./state/listeners.js";
+import { discover } from "./listeners.js";
 
 interface Forward {
   id: string;
@@ -93,8 +91,7 @@ function proxy(
   req.on("error", () => target.destroy()).pipe(target);
 }
 
-export function registerForwards(
-  app: Hono,
+export function createForwards(
   socket: string,
   terminals: () => TerminalResource[],
   hostname: string,
@@ -143,7 +140,7 @@ export function registerForwards(
     id: f.id,
     url: "http://" + f.host,
   });
-  app.get("/api/resources", async (c) => {
+  async function list() {
     const listeners = (await refresh()).map((row) => {
       const f = active.get(row.id);
       return {
@@ -152,45 +149,33 @@ export function registerForwards(
         forward: f && describe(f),
       };
     });
-    if (unavailable) return c.text("Listener discovery unavailable", 503);
-    return c.json({ listeners });
-  });
-  app.post(
-    "/api/sessions/:id/forwards",
-    bodyLimit({ maxSize: 1024 }),
-    async (c) => {
-      const body = await c.req.json().catch(() => null);
-      if (!port) return c.text("Forwarding disabled", 503);
-      if (body?.mode !== "http" || typeof body.listenerId !== "string")
-        return c.text("Expected HTTP listener", 400);
-      const listener = (await refresh()).find(
-        (row) =>
-          row.sessionId === c.req.param("id") &&
-          row.id === body.listenerId &&
-          row.canForward,
-      );
-      if (!listener) return c.text("Listener unavailable", 409);
-      let f = active.get(listener.id);
-      if (!f) {
-        f = {
-          id: randomBytes(16).toString("hex"),
-          listener,
-          host: randomBytes(16).toString("hex") + ".localhost:" + port,
-          streams: new Set(),
-        };
-        active.set(listener.id, f);
-      }
-      return c.json(describe(f));
-    },
-  );
-  app.delete("/api/sessions/:id/forwards/:forwardId", (c) => {
-    const id = c.req.param("forwardId");
+    return unavailable ? undefined : listeners;
+  }
+  async function open(sessionId: string, listenerId: string) {
+    if (!port) return;
+    const listener = (await refresh()).find(
+      (row) =>
+        row.sessionId === sessionId && row.id === listenerId && row.canForward,
+    );
+    if (!listener) return;
+    let f = active.get(listener.id);
+    if (!f) {
+      f = {
+        id: randomBytes(16).toString("hex"),
+        listener,
+        host: randomBytes(16).toString("hex") + ".localhost:" + port,
+        streams: new Set(),
+      };
+      active.set(listener.id, f);
+    }
+    return describe(f);
+  }
+  function remove(sessionId: string, id: string) {
     const forward = [...active.values()].find((f) => f.id === id);
-    if (!forward || forward.listener.sessionId !== c.req.param("id"))
-      return c.text("Forward not found", 404);
+    if (!forward || forward.listener.sessionId !== sessionId) return false;
     stop(forward.listener.id);
-    return c.json({ ok: true });
-  });
+    return true;
+  }
   async function serve(
     req: IncomingMessage,
     res?: ServerResponse,
@@ -223,10 +208,18 @@ export function registerForwards(
     void serve(req, undefined, head).catch(() => req.socket.destroy());
   });
   if (port) gateway.listen(port, hostname);
-  return () => {
-    clearInterval(timer);
-    for (const id of active.keys()) stop(id);
-    gateway.close();
-    gateway.closeAllConnections();
+  return {
+    enabled: !!port,
+    list,
+    open,
+    remove,
+    close() {
+      clearInterval(timer);
+      for (const id of active.keys()) stop(id);
+      gateway.close();
+      gateway.closeAllConnections();
+    },
   };
 }
+
+export type Forwards = ReturnType<typeof createForwards>;

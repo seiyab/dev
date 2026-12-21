@@ -13,6 +13,8 @@ import type { createTerminalState } from "../../state/terminals.js";
 import type { createAuthState } from "../../state/auth.js";
 import type { createTmux } from "../../tmux.js";
 
+export const terminalConnectPath = "/api/terminals/:id/connect";
+
 export function registerTerminalWebSocket(
   app: Hono,
   {
@@ -36,11 +38,11 @@ export function registerTerminalWebSocket(
   },
 ) {
   app.get(
-    "/api/terminal",
+    terminalConnectPath,
     async (c, next) => {
       if (c.req.query("v") !== String(PROTOCOL_VERSION))
         return c.text("Unsupported protocol", 400);
-      const id = c.req.query("id") ?? "terminal";
+      const id = c.req.param("id");
       const resource = workspace.get().terminals.find((t) => t.id === id);
       if (!resource) return c.text("Unknown terminal", 404);
       if (terminalState.deletingSession || terminalState.deleting.has(id))
@@ -58,7 +60,7 @@ export function registerTerminalWebSocket(
       const authenticationExpiry = authState.sessions.get(
         getCookie(c, "workbench")!,
       )!;
-      const id = c.req.query("id") ?? "terminal";
+      const id = c.req.param("id")!;
       let terminal: pty.IPty | undefined;
       let socket: WebSocket | undefined;
       let pending = 0;

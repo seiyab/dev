@@ -123,7 +123,7 @@ export function useTerminalConnection({
       }
       setEnded(false);
       ws = new WebSocket(
-        `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/terminal?v=${PROTOCOL_VERSION}&id=${id}`,
+        `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/api/terminals/${encodeURIComponent(id)}/connect?v=${PROTOCOL_VERSION}`,
       );
       const connection = ws;
       ws.onmessage = (event) => {

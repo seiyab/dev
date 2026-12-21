@@ -8,19 +8,23 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/preact-query";
-import { loginMutationOptions, sessionQuery, workspaceQuery } from "./api.js";
+import {
+  loginMutationOptions,
+  authSessionQuery,
+  workspaceQuery,
+} from "./api.js";
 import { Workbench } from "./workbench.js";
 import styles from "./main.module.css";
 import "./style.css";
 
 function App() {
   const queryClient = useQueryClient();
-  const session = useQuery(sessionQuery());
+  const session = useQuery(authSessionQuery());
   const [key, setKey] = useState("");
   const loginMutation = useMutation(loginMutationOptions);
   const onAuthRequired = useCallback(() => {
     queryClient.removeQueries({ queryKey: ecq.keyOf(workspaceQuery) });
-    queryClient.setQueryData(sessionQuery().queryKey, false);
+    queryClient.setQueryData(authSessionQuery().queryKey, false);
   }, [queryClient]);
   function login(event: SubmitEvent) {
     event.preventDefault();

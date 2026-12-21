@@ -105,7 +105,7 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     });
   }
   try {
-    const login = await api("login", "POST", {
+    const login = await api("auth/login", "POST", {
       key: readFileSync(join(dir, "access-key"), "utf8").trim(),
     });
     assert.equal(login.status, 200);
