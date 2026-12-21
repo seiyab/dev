@@ -7,6 +7,10 @@ extends = ":workspace"
 [permissions.workbench.filesystem]
 "/home/node/workspace" = "write"
 
+# Allow local Git operations while retaining the other :workspace protections.
+[permissions.workbench.filesystem.":workspace_roots"]
+".git" = "write"
+
 [permissions.workbench.network]
 enabled = true
 

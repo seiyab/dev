@@ -217,23 +217,39 @@ updated release. The CLI volume keeps that release across container recreation.
 The image also supplies a Codex permission profile under `/etc/codex`. It allows
 workspace edits and network access without command approval prompts. Sandboxed
 commands are denied reads of Codex's login file, session transcripts and history,
-the workbench access key, and the terminal control socket. The profile inherits
-Codex's workspace protections for metadata
-such as `.git`. The Git helper still has access to the broker capability when
-GitHub publishing is configured.
+the workbench access key, and the terminal control socket. The profile makes
+`.git` writable at workspace roots so Codex can stage and commit changes.
+This also permits edits to local Git configuration and hooks. The inherited
+protections for `.agents`, `.codex`, and `.aws` remain in place. Publishing
+through the Git broker still requires a repository grant.
 
-After rebuilding and signing in to Codex, verify the sandbox from a workbench
-terminal. The check tests readability without displaying any credential contents:
+After rebuilding and recreating the workbench, sign in to Codex and run this
+check from a fresh workbench terminal. It verifies that the sandbox can commit
+in a temporary checkout while the login file remains unreadable and the other
+protected directories reject writes.
 
 ```sh
 (
   set -e
   credential=/home/node/.codex/auth.json
   test -r "$credential"
+  repo=$(mktemp -d /home/node/workspace/sandbox-probe.XXXXXX)
+  trap 'find "$repo" -depth -delete' EXIT
+  cd "$repo"
+  git init -q
+  mkdir .agents .codex .aws
   codex sandbox linux -- sh -ec '
     test ! -r "$1"
-    scratch=$(mktemp /home/node/workspace/sandbox-probe.XXXXXX)
-    rm -- "$scratch"
+    for dir in .agents .codex .aws; do
+      if touch "$dir/probe" 2>/dev/null; then
+        echo "Unexpected write access to $dir" >&2
+        exit 1
+      fi
+    done
+    echo probe > probe.txt
+    git add probe.txt
+    git -c user.name=Probe -c user.email=probe@example.invalid commit -qm probe
+    test "$(git show HEAD:probe.txt)" = probe
   ' sh "$credential"
 )
 ```
