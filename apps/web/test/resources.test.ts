@@ -26,7 +26,7 @@ test("PR badges prioritize requested changes and draft failures over waiting and
     [urls[3]]: observation({ state: "draft", checks: "failed" }),
     [urls[4]]: observation({ review: "changes requested" }),
   };
-  const result = pullResources(urls, { data, isError: false }, false, now);
+  const result = pullResources(urls, { data, isError: false }, now);
   assert.deepEqual(
     result.map((p) => [p.label, p.status]),
     [
@@ -44,18 +44,17 @@ test("PR badges prioritize requested changes and draft failures over waiting and
     { type: "unlink", url },
   ]);
 });
-test("stale, paused and failed observations never show success", () => {
+test("stale and failed observations never show success", () => {
   const data = { [url]: observation() };
   const query = { data, isError: false };
   for (const resource of [
-    pullResources([url], query, false, now + 180001),
-    pullResources([url], query, true, now),
-    pullResources([url], { data, isError: true }, false, now),
+    pullResources([url], query, now + 180001),
+    pullResources([url], { data, isError: true }, now),
   ])
     assert.equal(resource[0].status, "unknown");
   const other = url.replace("demo", "other");
   assert.deepEqual(
-    pullResources([url, other], query, false, now).map((p) => p.label),
+    pullResources([url, other], query, now).map((p) => p.label),
     ["demo/repo #1", "other/repo #1"],
   );
 });

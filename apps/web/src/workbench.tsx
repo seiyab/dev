@@ -447,17 +447,6 @@ function LoadedWorkbench({
             key: "",
             run: () => openPicker("rename-session"),
           },
-          {
-            id: "archive-session",
-            label: "Archive session (keep terminals)",
-            key: "",
-            run: () => {
-              void sessionAction({
-                action: "archive",
-                id: initialState.selectedSessionId!,
-              });
-            },
-          },
         ]
       : []),
     {

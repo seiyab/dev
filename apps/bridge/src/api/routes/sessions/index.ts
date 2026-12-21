@@ -116,7 +116,6 @@ export function registerUpdateSessions(
               id,
               name: body.name.trim(),
               directory,
-              archived: false,
               pulls: [],
               linkRevision: 0,
               layout,
@@ -202,9 +201,6 @@ export function registerUpdateSessions(
           ...state,
           selectedSessionId: session.id,
           layout,
-          sessions: state.sessions.map((s) =>
-            s.id === session.id ? { ...s, archived: false } : s,
-          ),
         }),
       );
     }
@@ -224,54 +220,41 @@ export function registerUpdateSessions(
         }),
       );
     }
-    if (body.action !== "archive" && body.action !== "delete")
-      return c.text("Unknown action", 400);
-    if (body.action === "delete") {
-      terminalState.deletingSession = true;
-      const terminals = state.terminals.filter(
-        (t) => t.sessionId === session.id,
-      );
-      terminals.forEach((t) => {
-        terminalState.deleting.add(t.id);
-        terminalState.controllers.get(t.id)?.();
-      });
-      try {
-        for (const t of terminals) {
-          try {
-            await tmux.kill(t.id);
-          } catch {
-            if (await tmux.running(t.id))
-              return c.text(
-                "Unable to terminate session terminals. Retry deletion.",
-                500,
-              );
-          }
+    if (body.action !== "delete") return c.text("Unknown action", 400);
+    terminalState.deletingSession = true;
+    const terminals = state.terminals.filter((t) => t.sessionId === session.id);
+    terminals.forEach((t) => {
+      terminalState.deleting.add(t.id);
+      terminalState.controllers.get(t.id)?.();
+    });
+    try {
+      for (const t of terminals) {
+        try {
+          await tmux.kill(t.id);
+        } catch {
+          if (await tmux.running(t.id))
+            return c.text(
+              "Unable to terminate session terminals. Retry deletion.",
+              500,
+            );
         }
-      } finally {
-        terminals.forEach((t) => terminalState.deleting.delete(t.id));
-        terminalState.deletingSession = false;
       }
+    } finally {
+      terminals.forEach((t) => terminalState.deleting.delete(t.id));
+      terminalState.deletingSession = false;
     }
     // Read again after terminating processes: attachment cleanup may have updated metadata.
     const current = workspace.get();
-    const remaining =
-      body.action === "delete"
-        ? current.sessions.filter((s) => s.id !== session.id)
-        : current.sessions.map((s) =>
-            s.id === session.id ? { ...s, archived: true } : s,
-          );
+    const remaining = current.sessions.filter((s) => s.id !== session.id);
     const selected =
       current.selectedSessionId === session.id
-        ? remaining.find((s) => !s.archived)
+        ? remaining[0]
         : remaining.find((s) => s.id === current.selectedSessionId);
     return c.json(
       workspace.update({
         ...current,
         sessions: remaining,
-        terminals:
-          body.action === "delete"
-            ? current.terminals.filter((t) => t.sessionId !== session.id)
-            : current.terminals,
+        terminals: current.terminals.filter((t) => t.sessionId !== session.id),
         selectedSessionId: selected?.id ?? null,
         layout: selected?.layout ?? empty,
       }),

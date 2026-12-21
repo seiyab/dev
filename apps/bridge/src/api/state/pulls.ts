@@ -24,7 +24,7 @@ export function pullCache(sessions: () => WorkSession[], fetchPull = read) {
     return task;
   }
   function remember(url: string, value?: PullSummary) {
-    if (!sessions().some((s) => !s.archived && s.pulls.includes(url))) return;
+    if (!sessions().some((s) => s.pulls.includes(url))) return;
     observations[url] = value
       ? { value, observedAt: Date.now() }
       : { error: true };
@@ -34,11 +34,7 @@ export function pullCache(sessions: () => WorkSession[], fetchPull = read) {
     refresh,
     remember,
     snapshot() {
-      const urls = new Set(
-        sessions()
-          .filter((s) => !s.archived)
-          .flatMap((s) => s.pulls),
-      );
+      const urls = new Set(sessions().flatMap((s) => s.pulls));
       for (const url of due.keys())
         if (!urls.has(url)) {
           due.delete(url);
