@@ -1,3 +1,10 @@
+function variable(source, node) {
+  for (let scope = source.getScope(node); scope; scope = scope.upper) {
+    const found = scope.set.get(node.name);
+    if (found) return found;
+  }
+}
+
 const queryPackages = new Set([
   "@tanstack/preact-query",
   "@tanstack/react-query",
@@ -33,15 +40,9 @@ const preferMutationContextClient = {
     const source = context.sourceCode;
     const factories = new Map();
 
-    function variable(node) {
-      for (let scope = source.getScope(node); scope; scope = scope.upper) {
-        const found = scope.set.get(node.name);
-        if (found) return found;
-      }
-    }
     function imported(node, name, allowType = false) {
       if (node.type !== "Identifier") return false;
-      const definition = variable(node)?.defs[0];
+      const definition = variable(source, node)?.defs[0];
       if (definition?.type !== "ImportBinding") return false;
       const specifier = definition.node;
       const declaration = specifier.parent;
@@ -135,7 +136,77 @@ const preferMutationContextClient = {
   },
 };
 
+const routeMethods = new Set([
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "options",
+  "head",
+  "all",
+  "on",
+]);
+
+const routeDirectory = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      misplaced:
+        "Register {{path}} under apps/bridge/src/api/routes/{{segment}}/.",
+      dynamic:
+        "Use a literal API path or a local const so the route directory can be checked.",
+    },
+  },
+  create(context) {
+    const filename = context.filename.replaceAll("\\", "/");
+    return {
+      CallExpression(node) {
+        const call = node.callee;
+        if (
+          call.type !== "MemberExpression" ||
+          call.object.type !== "Identifier" ||
+          call.object.name !== "app"
+        )
+          return;
+        const method = call.computed ? call.property.value : call.property.name;
+        if (!routeMethods.has(method)) return;
+        const arg = node.arguments[method === "on" ? 1 : 0];
+        let path = arg;
+        if (path?.type === "Identifier") {
+          const def = variable(context.sourceCode, path)?.defs[0];
+          if (def?.type === "Variable" && def.parent?.kind === "const")
+            path = def.node.init;
+        }
+        const value =
+          path?.type === "TemplateLiteral" && !path.expressions.length
+            ? path.quasis[0].value.cooked
+            : path?.value;
+        if (typeof value !== "string") {
+          context.report({ node: arg ?? node, messageId: "dynamic" });
+          return;
+        }
+        const segment = /^\/api\/([^/]+)/.exec(value)?.[1];
+        if (
+          segment &&
+          !filename.includes("/apps/bridge/src/api/routes/" + segment + "/")
+        ) {
+          context.report({
+            node: arg,
+            messageId: "misplaced",
+            data: { path: value, segment },
+          });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "workbench" },
-  rules: { "prefer-mutation-context-client": preferMutationContextClient },
+  rules: {
+    "route-directory": routeDirectory,
+    "prefer-mutation-context-client": preferMutationContextClient,
+  },
 };
