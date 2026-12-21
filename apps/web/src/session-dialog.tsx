@@ -8,7 +8,7 @@ import {
   type WorkSession,
   type SessionAction,
 } from "@workbench/protocol";
-import { agentsQuery, AuthenticationError } from "./api.js";
+import { agentsQuery } from "./api.js";
 import styles from "./session-dialog.module.css";
 
 export type SessionDialogMode =
@@ -17,7 +17,6 @@ export type SessionDialogMode =
 export function SessionDialog({
   mode,
   sessions,
-  onAuthRequired,
   selectedId,
   close,
   act,
@@ -26,7 +25,6 @@ export function SessionDialog({
 }: {
   mode: SessionDialogMode;
   sessions: WorkSession[];
-  onAuthRequired: () => void;
   selectedId: string | null;
   close: () => void;
   act: (action: SessionAction) => Promise<boolean>;
@@ -53,9 +51,6 @@ export function SessionDialog({
     gcTime: 0,
   });
   const agents = agentQuery.isError ? [] : (agentQuery.data ?? []);
-  useEffect(() => {
-    if (agentQuery.error instanceof AuthenticationError) onAuthRequired();
-  }, [agentQuery.error, onAuthRequired]);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
