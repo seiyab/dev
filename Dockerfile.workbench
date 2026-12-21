@@ -38,7 +38,7 @@ RUN bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX
     && ln -sfn /home/node/.codex/packages/standalone/current/codex /home/node/.local/bin/codex \
     && codex --version
 
-ARG NVIM_CONFIG_REVISION=7a7e3830290bf2b7805de2d0a9cbfa76bee18327
+ARG NVIM_CONFIG_REVISION=d9517af5c33e530c628a20d81be77a6290e0026a
 RUN ln -s /opt/workbench/AGENTS.md /home/node/.codex/AGENTS.md \
     && umask 077 \
     && printf '%s\n' 'cli_auth_credentials_store = "file"' > /home/node/.codex/config.toml
