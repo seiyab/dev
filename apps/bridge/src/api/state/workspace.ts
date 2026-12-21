@@ -8,7 +8,15 @@ import {
   type WorkspaceState,
 } from "@workbench/protocol";
 
-export function workspaceStore(stateDir: string, workspaceDir: string) {
+export interface WorkspaceStore {
+  get(): WorkspaceState;
+  update(next: WorkspaceState, revise?: boolean): WorkspaceState;
+}
+
+export function workspaceStore(
+  stateDir: string,
+  workspaceDir: string,
+): WorkspaceStore {
   const file = resolve(stateDir, "workspace.json");
   const loaded = loadWorkspace(file, workspaceDir);
   let state = loaded?.state ?? createDefaultWorkspace(workspaceDir);

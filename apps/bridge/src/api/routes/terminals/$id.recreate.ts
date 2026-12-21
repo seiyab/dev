@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
-import type { workspaceStore } from "../../state/workspace.js";
-import type { createTerminalState } from "../../state/terminals.js";
-import type { createTmux } from "../../tmux.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
+import type { TerminalState } from "../../state/terminals.js";
+import type { Tmux } from "../../tmux.js";
 
 export function registerRecreateTerminal(
   app: Hono,
@@ -10,9 +10,9 @@ export function registerRecreateTerminal(
     terminalState,
     tmux,
   }: {
-    workspace: ReturnType<typeof workspaceStore>;
-    terminalState: ReturnType<typeof createTerminalState>;
-    tmux: ReturnType<typeof createTmux>;
+    workspace: WorkspaceStore;
+    terminalState: TerminalState;
+    tmux: Tmux;
   },
 ) {
   app.post("/api/terminals/:id/recreate", async (c) => {

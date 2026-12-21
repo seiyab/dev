@@ -8,7 +8,7 @@ import { registerForwards } from "./routes/sessions/$id/forwards/index.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { serve } from "@hono/node-server";
+import { serve, type ServerType } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { matchedRoutes } from "hono/route";
 import { Hono, type Context } from "hono";
@@ -49,7 +49,12 @@ export interface BridgeConfig {
   tmuxSocket: string;
 }
 
-export function startBridge(config: BridgeConfig) {
+export interface Bridge {
+  readonly server: ServerType;
+  close(): Promise<void>;
+}
+
+export function startBridge(config: BridgeConfig): Bridge {
   const allowed = new URL(config.origin);
   if (allowed.origin !== config.origin)
     throw new Error("Origin must contain only scheme, host and port");

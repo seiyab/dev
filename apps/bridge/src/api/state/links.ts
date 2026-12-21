@@ -3,12 +3,11 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, rmSync, rmdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pullUrl, validId, type WorkSession } from "@workbench/protocol";
-import type { workspaceStore } from "./workspace.js";
+import type { WorkspaceStore } from "./workspace.js";
 import { brokerClient } from "../../../../git-broker/src/client.js";
 
-type Store = ReturnType<typeof workspaceStore>;
 export function updateLinks(
-  workspace: Store,
+  workspace: WorkspaceStore,
   session: WorkSession,
   url: string,
   add: boolean,
@@ -34,13 +33,18 @@ export function updateLinks(
   );
 }
 
+export interface LinkServer {
+  readonly path: string;
+  close(): void;
+}
+
 // A terminal ID attributes a command within the box. Same-user processes can
 // supply another ID, so always validate the PR through this box's broker.
 export function startLinkServer(
   stateDir: string,
-  workspace: Store,
+  workspace: WorkspaceStore,
   live: (id: string) => Promise<boolean>,
-) {
+): LinkServer {
   const key = createHash("sha256")
     .update(resolve(stateDir))
     .digest("hex")

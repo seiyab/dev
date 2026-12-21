@@ -1,5 +1,5 @@
 import { updateLinks } from "../../state/links.js";
-import type { pullCache } from "../../state/pulls.js";
+import type { PullCache } from "../../state/pulls.js";
 import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
@@ -12,9 +12,9 @@ import {
   parseLayout,
   split,
 } from "@workbench/protocol";
-import type { workspaceStore } from "../../state/workspace.js";
-import type { createTerminalState } from "../../state/terminals.js";
-import type { createTmux } from "../../tmux.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
+import type { TerminalState } from "../../state/terminals.js";
+import type { Tmux } from "../../tmux.js";
 
 export function registerUpdateSessions(
   app: Hono,
@@ -25,10 +25,10 @@ export function registerUpdateSessions(
     tmux,
     workspaceDir,
   }: {
-    pulls: ReturnType<typeof pullCache>;
-    workspace: ReturnType<typeof workspaceStore>;
-    terminalState: ReturnType<typeof createTerminalState>;
-    tmux: ReturnType<typeof createTmux>;
+    pulls: PullCache;
+    workspace: WorkspaceStore;
+    terminalState: TerminalState;
+    tmux: Tmux;
     workspaceDir: string;
   },
 ) {

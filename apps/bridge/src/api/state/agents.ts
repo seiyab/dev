@@ -29,10 +29,15 @@ async function foregroundCodexDevice(pid: string) {
   }
 }
 
+export interface AgentMonitor {
+  get(): Promise<AgentStatus[]>;
+  close(): void;
+}
+
 export function monitorAgents(
   socket: string,
   terminals: () => TerminalResource[],
-) {
+): AgentMonitor {
   let statuses: AgentStatus[] = [];
   let pending: Promise<void> | undefined;
   async function sample() {

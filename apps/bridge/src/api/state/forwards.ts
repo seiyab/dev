@@ -6,7 +6,11 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { Duplex } from "node:stream";
-import type { ServiceListener, TerminalResource } from "@workbench/protocol";
+import type {
+  PortForward,
+  ServiceListener,
+  TerminalResource,
+} from "@workbench/protocol";
 import { discover } from "./listeners.js";
 
 interface Forward {
@@ -91,12 +95,20 @@ function proxy(
   req.on("error", () => target.destroy()).pipe(target);
 }
 
+export interface Forwards {
+  readonly enabled: boolean;
+  list(): Promise<ServiceListener[] | undefined>;
+  open(sessionId: string, listenerId: string): Promise<PortForward | undefined>;
+  remove(sessionId: string, id: string): boolean;
+  close(): void;
+}
+
 export function createForwards(
   socket: string,
   terminals: () => TerminalResource[],
   hostname: string,
   port?: number,
-) {
+): Forwards {
   const active = new Map<string, Forward>();
   function stop(id: string) {
     const f = active.get(id);
@@ -221,5 +233,3 @@ export function createForwards(
     },
   };
 }
-
-export type Forwards = ReturnType<typeof createForwards>;

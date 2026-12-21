@@ -10,7 +10,16 @@ async function read(url: string): Promise<PullSummary> {
   const item = pullUrl(url)!;
   return brokerClient(item.repo)("/pulls/" + item.number);
 }
-export function pullCache(sessions: () => WorkSession[], fetchPull = read) {
+export interface PullCache {
+  refresh(url: string): Promise<PullSummary | undefined>;
+  remember(url: string, value?: PullSummary): void;
+  snapshot(): PullObservations;
+}
+
+export function pullCache(
+  sessions: () => WorkSession[],
+  fetchPull = read,
+): PullCache {
   const observations: PullObservations = {};
   const due = new Map<string, number>();
   const pending = new Map<string, Promise<PullSummary | undefined>>();

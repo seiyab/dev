@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { setCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
-import type { createAuthState } from "../../state/auth.js";
+import type { AuthState } from "../../state/auth.js";
 
 export function registerLogin(
   app: Hono,
@@ -10,7 +10,7 @@ export function registerLogin(
     authState,
     secureCookie,
   }: {
-    authState: ReturnType<typeof createAuthState>;
+    authState: AuthState;
     secureCookie: boolean;
   },
 ) {

@@ -1,12 +1,12 @@
 import type { Hono } from "hono";
 import { linkVersion } from "@workbench/protocol";
-import type { pullCache } from "../../state/pulls.js";
-import type { workspaceStore } from "../../state/workspace.js";
+import type { PullCache } from "../../state/pulls.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
 
 export function registerPulls(
   app: Hono,
-  workspace: ReturnType<typeof workspaceStore>,
-  pulls: ReturnType<typeof pullCache>,
+  workspace: WorkspaceStore,
+  pulls: PullCache,
 ) {
   app.get("/api/resources/pulls", (c) =>
     c.json({

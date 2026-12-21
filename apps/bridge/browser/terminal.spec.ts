@@ -12,9 +12,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { startBridge } from "../src/api/server.js";
+import { startBridge, type Bridge } from "../src/api/server.js";
 
-let bridge: ReturnType<typeof startBridge>;
+let bridge: Bridge;
 let dir: string;
 let tmuxSocket: string;
 let errors: string[];

@@ -1,7 +1,14 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-export function createTmux(socket: string) {
+export interface Tmux {
+  readonly socket: string;
+  running(id: string): Promise<boolean>;
+  copyMode(id: string): Promise<void>;
+  kill(id: string): Promise<void>;
+}
+
+export function createTmux(socket: string): Tmux {
   const run = promisify(execFile);
   return {
     socket,

@@ -8,10 +8,10 @@ import {
   parseClientMessage,
   type ServerMessage,
 } from "@workbench/protocol";
-import type { workspaceStore } from "../../state/workspace.js";
-import type { createTerminalState } from "../../state/terminals.js";
-import type { createAuthState } from "../../state/auth.js";
-import type { createTmux } from "../../tmux.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
+import type { TerminalState } from "../../state/terminals.js";
+import type { AuthState } from "../../state/auth.js";
+import type { Tmux } from "../../tmux.js";
 
 export const terminalConnectPath = "/api/terminals/:id/connect";
 
@@ -27,10 +27,10 @@ export function registerTerminalWebSocket(
     workspaceDir,
     shell,
   }: {
-    workspace: ReturnType<typeof workspaceStore>;
-    terminalState: ReturnType<typeof createTerminalState>;
-    authState: ReturnType<typeof createAuthState>;
-    tmux: ReturnType<typeof createTmux>;
+    workspace: WorkspaceStore;
+    terminalState: TerminalState;
+    authState: AuthState;
+    tmux: Tmux;
     tmuxConfig: string;
     linkSocket: string;
     workspaceDir: string;
