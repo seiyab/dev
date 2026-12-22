@@ -1,4 +1,4 @@
-import { SessionLabel } from "../directory-picker.js";
+import { StatusBar, type WorkbenchMode } from "./status-bar.js";
 import { usePullObservations } from "../pulls.js";
 import { Resources } from "../resources.js";
 import { ecq } from "@seiyab/ecq";
@@ -83,7 +83,7 @@ function LoadedWorkbench({
   const busy = useRef(false);
   const changingSession = useRef(false);
   const handles = useRef(new Map<string, TerminalHandle>());
-  const [mode, setMode] = useState<"normal" | "prefix" | "resize">("normal");
+  const [mode, setMode] = useState<WorkbenchMode>("normal");
   const modeRef = useRef(mode);
   const [connectionLabel, setConnectionLabel] = useState("");
   const [notice, setNotice] = useState("");
@@ -185,6 +185,9 @@ function LoadedWorkbench({
         .catch((error: Error) => {
           setNotice(error.message);
         });
+  }
+  function showSessions() {
+    openDialog({ kind: "sessions", initialView: "sessions" });
   }
   function insert(id: string, axis: "x" | "y") {
     const current = layoutRef.current;
@@ -326,7 +329,7 @@ function LoadedWorkbench({
       id: "sessions",
       label: "Switch / manage sessions",
       key: "s",
-      run: () => openDialog({ kind: "sessions", initialView: "sessions" }),
+      run: showSessions,
     },
     {
       id: "create-session",
@@ -571,34 +574,16 @@ function LoadedWorkbench({
           )
         )}
       </div>
-      <footer class={styles.status} data-layout-status aria-busy={pending > 0}>
-        {mode === "normal" && !notice && (
-          <button
-            class={styles.session}
-            onClick={() =>
-              openDialog({ kind: "sessions", initialView: "sessions" })
-            }
-            title={session?.directory}
-          >
-            <strong>LOCAL</strong>{" "}
-            {session ? (
-              <SessionLabel
-                {...session}
-                branch={branches.data?.[session.directory]}
-              />
-            ) : (
-              "Choose session"
-            )}
-          </button>
-        )}
-        <span role="status" class={styles.feedback}>
-          {mode === "prefix"
-            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · n new · i resources · Esc cancel'
-            : mode === "resize"
-              ? "Resize mode · h/j/k/l move boundary · Escape finishes"
-              : notice ||
-                (layout?.zoomedId ? "Zoomed · Ctrl-g z to restore" : "")}
-        </span>
+      <StatusBar
+        session={session}
+        branch={session ? branches.data?.[session.directory] : undefined}
+        mode={mode}
+        notice={notice}
+        pending={pending > 0}
+        zoomed={!!layout?.zoomedId}
+        showSessions={showSessions}
+        showCommands={() => openDialog({ kind: "commands" })}
+      >
         <Resources
           observations={observations}
           session={session}
@@ -620,11 +605,7 @@ function LoadedWorkbench({
             else insert(id, "x");
           }}
         />
-
-        <button onClick={() => openDialog({ kind: "commands" })}>
-          Ctrl-g ? Help
-        </button>
-      </footer>
+      </StatusBar>
       {dialog?.kind === "sessions" && (
         <SessionDialog
           branches={branches.data ?? {}}
