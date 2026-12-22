@@ -35,8 +35,10 @@ import {
   type TerminalResource,
   type WorkspaceState,
 } from "@workbench/protocol";
-import { TerminalPane, type TerminalHandle } from "../terminal-pane.js";
-import { neighbor, placements, resizePane, type Rect } from "../layout.js";
+import { TerminalCanvas } from "./terminal-canvas.js";
+import { EmptyWorkspace } from "./empty-workspace.js";
+import type { TerminalHandle } from "../terminal-pane.js";
+import { neighbor, resizePane } from "../layout.js";
 
 import { CommandPicker, type Command } from "./command-picker.js";
 import { DetachedTerminalPicker } from "./detached-terminal-picker.js";
@@ -481,99 +483,36 @@ function LoadedWorkbench({
   const resizeRef = useRef(resize);
   resizeRef.current = resize;
 
-  const positions = placements(layout?.root ?? null);
-  function paneStyle(rect: Rect) {
-    return {
-      left: `calc(${rect.x * 100}% + 2px)`,
-      top: `calc(${rect.y * 100}% + 2px)`,
-      width: `calc(${rect.width * 100}% - 4px)`,
-      height: `calc(${rect.height * 100}% - 4px)`,
-    };
+  function registerTerminal(id: string, handle: TerminalHandle | null) {
+    if (handle) {
+      handles.current.set(id, handle);
+      if (id === layout?.activeId)
+        setConnectionLabel(handle.connectionAction.label);
+    } else handles.current.delete(id);
   }
+
   return (
     <>
-      <div class={styles.canvas}>
-        {positions
-          .filter((p) => p.node.type === "terminal")
-          .map(({ node, rect }) => {
-            const hidden = !!layout?.zoomedId && layout.zoomedId !== node.id;
-            return (
-              <section
-                key={node.id}
-                data-pane-id={node.id}
-                aria-label={resources.find((t) => t.id === node.id)?.title}
-                data-active={layout?.activeId === node.id}
-                class={`${styles.pane} ${layout?.activeId === node.id ? styles.activePane : ""}`}
-                style={{
-                  ...paneStyle(
-                    layout?.zoomedId === node.id
-                      ? { x: 0, y: 0, width: 1, height: 1 }
-                      : rect,
-                  ),
-                  display: hidden ? "none" : undefined,
-                }}
-              >
-                <TerminalPane
-                  id={node.id}
-                  title={
-                    resources.find((t) => t.id === node.id)?.title ?? "Terminal"
-                  }
-                  active={layout?.activeId === node.id && !dialog}
-                  onFocus={() => focus(node.id)}
-                  onClose={() => closePane(node.id)}
-                  onAuthRequired={onAuthRequired}
-                  register={(handle) => {
-                    if (handle) {
-                      handles.current.set(node.id, handle);
-                      if (node.id === layout?.activeId)
-                        setConnectionLabel(handle.connectionAction.label);
-                    } else handles.current.delete(node.id);
-                  }}
-                />
-              </section>
-            );
-          })}
-        {!layout ? (
-          <p class={styles.empty}>Loading workspace… {notice}</p>
+      <TerminalCanvas
+        layout={layout}
+        terminals={resources}
+        dialogOpen={!!dialog}
+        focus={focus}
+        closePane={closePane}
+        onAuthRequired={onAuthRequired}
+        register={registerTerminal}
+      >
+        {layout ? (
+          <EmptyWorkspace
+            hasSession={!!initialState.selectedSessionId}
+            showDetached={() => openDialog({ kind: "terminals" })}
+            showSessions={showSessions}
+            newTerminal={() => void newPane("x")}
+          />
         ) : (
-          !layout.root && (
-            <div class={styles.empty}>
-              <h2>
-                {initialState.selectedSessionId
-                  ? "No open panes"
-                  : "Choose a work session"}
-              </h2>
-              <p>
-                {initialState.selectedSessionId
-                  ? "Reopen a detached terminal or start a new one."
-                  : "Use Ctrl-g s to create or reopen a session."}
-              </p>
-              {initialState.selectedSessionId ? (
-                <>
-                  <button onClick={() => openDialog({ kind: "terminals" })}>
-                    Detached terminals
-                  </button>{" "}
-                  <button
-                    onClick={() => {
-                      void newPane("x");
-                    }}
-                  >
-                    New terminal
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={() =>
-                    openDialog({ kind: "sessions", initialView: "sessions" })
-                  }
-                >
-                  Choose session
-                </button>
-              )}
-            </div>
-          )
+          <p class={styles.empty}>Loading workspace… {notice}</p>
         )}
-      </div>
+      </TerminalCanvas>
       <StatusBar
         session={session}
         branch={session ? branches.data?.[session.directory] : undefined}
