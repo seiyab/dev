@@ -38,7 +38,7 @@ async function fixture() {
   let bridge = startBridge(config);
   await once(bridge.server, "listening");
   const key = readFileSync(join(dir, "access-key"), "utf8").trim();
-  const login = await fetch(`${origin}/api/login`, {
+  const login = await fetch(`${origin}/api/auth/login`, {
     method: "POST",
     headers: { Origin: origin, "Content-Type": "application/json" },
     body: JSON.stringify({ key }),
@@ -57,7 +57,7 @@ async function fixture() {
       // Use a fresh connection after restart instead of fetch's old keep-alive pool.
       return new Promise<string>((done, reject) => {
         const req = request(
-          `${origin}/api/login`,
+          `${origin}/api/auth/login`,
           {
             method: "POST",
             agent: false,
@@ -72,7 +72,8 @@ async function fixture() {
         req.end(JSON.stringify({ key }));
       });
     },
-    url: origin.replace("http:", "ws:") + "/api/terminal?v=1",
+    url: (id = "terminal") =>
+      origin.replace("http:", "ws:") + `/api/terminals/${id}/connect?v=1`,
     close: async () => {
       await bridge.close();
       try {
@@ -115,7 +116,7 @@ async function attach(
   acknowledge = true,
   id = "terminal",
 ) {
-  const socket = new WebSocket(`${f.url}&id=${id}`, {
+  const socket = new WebSocket(f.url(id), {
     origin: f.origin,
     headers: { Cookie: f.cookie },
   });
@@ -163,10 +164,20 @@ test(
   async () => {
     const f = await fixture();
     try {
-      assert.equal((await fetch(`${f.origin}/api/session`)).status, 401);
+      assert.equal((await fetch(`${f.origin}/api/auth/session`)).status, 401);
+      const auth = await fetch(`${f.origin}/api/auth/session`, {
+        headers: { Cookie: f.cookie },
+      });
+      assert.equal(auth.status, 200);
+      assert.deepEqual(await auth.json(), { version: 1 });
+      const missingOrigin = await fetch(
+        `${f.origin}/api/terminals/terminal/connect?v=1`,
+        { headers: { Cookie: f.cookie } },
+      );
+      assert.equal(missingOrigin.status, 403);
       const badHost = await new Promise<number>((done, reject) => {
         request(
-          `${f.origin}/api/session`,
+          `${f.origin}/api/auth/session`,
           { headers: { Host: "evil.example" } },
           (response) => {
             response.resume();
@@ -179,7 +190,7 @@ test(
       assert.equal(badHost, 403);
       assert.equal(
         (
-          await fetch(`${f.origin}/api/login`, {
+          await fetch(`${f.origin}/api/auth/login`, {
             method: "POST",
             headers: { Origin: "http://evil.example" },
             body: "{}",
@@ -189,7 +200,7 @@ test(
       );
       assert.equal(
         (
-          await fetch(`${f.origin}/api/login`, {
+          await fetch(`${f.origin}/api/auth/login`, {
             method: "POST",
             headers: { Origin: f.origin },
             body: JSON.stringify({ key: "wrong" }),
@@ -197,15 +208,15 @@ test(
         ).status,
         401,
       );
-      assert.equal(await denied(f.url, f.origin), 401);
-      assert.equal(await denied(f.url, "http://evil.example", f.cookie), 403);
-      assert.equal(await denied(f.url, undefined, f.cookie), 403);
+      assert.equal(await denied(f.url(), f.origin), 401);
+      assert.equal(await denied(f.url(), "http://evil.example", f.cookie), 403);
+      assert.equal(await denied(f.url(), undefined, f.cookie), 403);
       assert.equal(
-        await denied(f.url.replace("v=1", "v=99"), f.origin, f.cookie),
+        await denied(f.url().replace("v=1", "v=99"), f.origin, f.cookie),
         400,
       );
       const terminal = await attach(f);
-      assert.equal(await denied(f.url, f.origin, f.cookie), 409);
+      assert.equal(await denied(f.url(), f.origin, f.cookie), 409);
       await terminal.detach();
       const next = await attach(f);
       next.socket.send(JSON.stringify({ type: "resize", cols: -1, rows: 24 }));
@@ -362,12 +373,9 @@ test(
       });
       await a.waitFor(() => a.output().includes("READY_alpha"));
       await b.waitFor(() => b.output().includes("READY_beta"));
+      assert.equal(await denied(f.url(second.id), f.origin, f.cookie), 409);
       assert.equal(
-        await denied(`${f.url}&id=${second.id}`, f.origin, f.cookie),
-        409,
-      );
-      assert.equal(
-        await denied(`${f.url}&id=unregistered`, f.origin, f.cookie),
+        await denied(f.url("unregistered"), f.origin, f.cookie),
         404,
       );
       const initial = await (await api("workspace")).json();
@@ -448,10 +456,7 @@ test(
         200,
       );
       assert.equal((await api(`terminals/${second.id}`, "DELETE")).status, 200);
-      assert.equal(
-        await denied(`${f.url}&id=${second.id}`, f.origin, f.cookie),
-        404,
-      );
+      assert.equal(await denied(f.url(second.id), f.origin, f.cookie), 404);
     } finally {
       await f.close();
     }
@@ -471,7 +476,7 @@ test(
       );
       terminal.send({ type: "input", data: "exit\r" });
       await once(terminal.socket, "close");
-      assert.equal(await denied(f.url, f.origin, f.cookie), 410);
+      assert.equal(await denied(f.url(), f.origin, f.cookie), 410);
       const recreate = await fetch(
         `${f.origin}/api/terminals/terminal/recreate`,
         { method: "POST", headers: { Cookie: f.cookie, Origin: f.origin } },

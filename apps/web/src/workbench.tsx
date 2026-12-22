@@ -9,7 +9,10 @@ import {
   workspaceQuery,
   sessionMutationOptions,
 } from "./api.js";
-import { SessionDialog, type SessionDialogMode } from "./session-dialog.js";
+import {
+  SessionDialog,
+  type SessionDialogInitialView,
+} from "./session-dialog.js";
 import styles from "./workbench.module.css";
 import {
   useCallback,
@@ -39,9 +42,14 @@ interface Command {
   key: string;
   run: () => void;
 }
-type DialogKind = "resources" | "commands" | "terminals" | SessionDialogMode;
+type PickerMode = "commands" | "terminals";
+type DialogState =
+  | { kind: "resources" }
+  | { kind: "picker"; mode: PickerMode }
+  | { kind: "sessions"; mode: SessionDialogInitialView };
+
 function Picker({
-  kind,
+  mode,
   commands,
   detached,
   close,
@@ -49,7 +57,7 @@ function Picker({
   terminate,
   notice,
 }: {
-  kind: "commands" | "terminals";
+  mode: PickerMode;
   commands: Command[];
   detached: TerminalResource[];
   close: () => void;
@@ -75,7 +83,7 @@ function Picker({
     >
       <div class={styles.dialogHeading}>
         <h2 id="picker-title">
-          {kind === "commands" ? "Workbench commands" : "Detached terminals"}
+          {mode === "commands" ? "Workbench commands" : "Detached terminals"}
         </h2>
         <button onClick={close} aria-label="Close dialog">
           ×
@@ -89,7 +97,7 @@ function Picker({
       />
       <div class={styles.pickerItems}>
         {notice && <p role="alert">{notice}</p>}
-        {kind === "commands"
+        {mode === "commands"
           ? commands
               .filter((c) =>
                 c.label.toLowerCase().includes(query.toLowerCase()),
@@ -128,7 +136,7 @@ function Picker({
                   </button>
                 </div>
               ))}
-        {kind === "terminals" && detached.length === 0 && (
+        {mode === "terminals" && detached.length === 0 && (
           <p>No detached terminals. Closing a pane keeps its terminal here.</p>
         )}
       </div>
@@ -146,10 +154,10 @@ export function Workbench({ onAuthRequired }: { onAuthRequired: () => void }) {
     <LoadedWorkbench
       key={workspace.data.selectedSessionId ?? "no-session"}
       initialState={workspace.data}
+      onAuthRequired={onAuthRequired}
       resources={workspace.data.terminals.filter(
         (t) => t.sessionId === workspace.data.selectedSessionId,
       )}
-      onAuthRequired={onAuthRequired}
     />
   );
 }
@@ -177,7 +185,7 @@ function LoadedWorkbench({
   const [connectionLabel, setConnectionLabel] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(0);
-  const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
   const dialogRef = useRef(dialog);
   dialogRef.current = dialog;
   const alive = useRef(true);
@@ -261,11 +269,11 @@ function LoadedWorkbench({
     setDialog(null);
     requestAnimationFrame(focusTerminal);
   }
-  function openPicker(kind: DialogKind) {
+  function openDialog(next: DialogState) {
     if (!blocked.current) setNotice("");
-    setDialog(kind);
+    setDialog(next);
     changeMode("normal");
-    if (kind === "terminals")
+    if (next.kind === "picker" && next.mode === "terminals")
       void queryClient
         .invalidateQueries(
           { queryKey: ecq.keyOf(workspaceQuery) },
@@ -404,19 +412,19 @@ function LoadedWorkbench({
       id: "resources",
       label: "Resource Inspector",
       key: "i",
-      run: () => openPicker("resources"),
+      run: () => openDialog({ kind: "resources" }),
     },
     {
       id: "sessions",
       label: "Switch / manage sessions",
       key: "s",
-      run: () => openPicker("sessions"),
+      run: () => openDialog({ kind: "sessions", mode: "sessions" }),
     },
     {
       id: "create-session",
       label: "Create session",
       key: "",
-      run: () => openPicker("create-session"),
+      run: () => openDialog({ kind: "sessions", mode: "create-session" }),
     },
     ...(initialState.selectedSessionId
       ? [
@@ -424,7 +432,7 @@ function LoadedWorkbench({
             id: "rename-session",
             label: "Rename session",
             key: "",
-            run: () => openPicker("rename-session"),
+            run: () => openDialog({ kind: "sessions", mode: "rename-session" }),
           },
         ]
       : []),
@@ -495,13 +503,13 @@ function LoadedWorkbench({
       id: "terminals",
       label: "Reopen detached terminal",
       key: "d",
-      run: () => openPicker("terminals"),
+      run: () => openDialog({ kind: "picker", mode: "terminals" }),
     },
     {
       id: "commands",
       label: "Command palette / binding help",
       key: "p / ?",
-      run: () => openPicker("commands"),
+      run: () => openDialog({ kind: "picker", mode: "commands" }),
     },
     {
       id: "literal",
@@ -640,7 +648,11 @@ function LoadedWorkbench({
               </p>
               {initialState.selectedSessionId ? (
                 <>
-                  <button onClick={() => openPicker("terminals")}>
+                  <button
+                    onClick={() =>
+                      openDialog({ kind: "picker", mode: "terminals" })
+                    }
+                  >
                     Detached terminals
                   </button>{" "}
                   <button
@@ -652,7 +664,11 @@ function LoadedWorkbench({
                   </button>
                 </>
               ) : (
-                <button onClick={() => openPicker("sessions")}>
+                <button
+                  onClick={() =>
+                    openDialog({ kind: "sessions", mode: "sessions" })
+                  }
+                >
                   Choose session
                 </button>
               )}
@@ -664,7 +680,7 @@ function LoadedWorkbench({
         {mode === "normal" && !notice && (
           <button
             class={styles.session}
-            onClick={() => openPicker("sessions")}
+            onClick={() => openDialog({ kind: "sessions", mode: "sessions" })}
             title={session?.directory}
           >
             <strong>LOCAL</strong> {session?.name ?? "Choose session"}{" "}
@@ -686,8 +702,8 @@ function LoadedWorkbench({
           notice={notice}
           sessionId={initialState.selectedSessionId}
           terminals={resources}
-          open={dialog === "resources"}
-          inspect={() => openPicker("resources")}
+          open={dialog?.kind === "resources"}
+          inspect={() => openDialog({ kind: "resources" })}
           close={closeDialog}
           focus={(id) => {
             closeDialog();
@@ -701,29 +717,30 @@ function LoadedWorkbench({
           }}
         />
 
-        <button onClick={() => openPicker("commands")}>Ctrl-g ? Help</button>
+        <button
+          onClick={() => openDialog({ kind: "picker", mode: "commands" })}
+        >
+          Ctrl-g ? Help
+        </button>
       </footer>
-      {dialog &&
-        dialog !== "resources" &&
-        dialog !== "commands" &&
-        dialog !== "terminals" && (
-          <SessionDialog
-            observations={observations}
-            mode={dialog}
-            sessions={initialState.sessions.map((session) =>
-              session.id === initialState.selectedSessionId && layout
-                ? { ...session, layout }
-                : session,
-            )}
-            selectedId={initialState.selectedSessionId}
-            close={closeDialog}
-            act={sessionAction}
-            notice={notice}
-          />
-        )}
-      {(dialog === "commands" || dialog === "terminals") && (
+      {dialog?.kind === "sessions" && (
+        <SessionDialog
+          observations={observations}
+          initialView={dialog.mode}
+          sessions={initialState.sessions.map((session) =>
+            session.id === initialState.selectedSessionId && layout
+              ? { ...session, layout }
+              : session,
+          )}
+          selectedId={initialState.selectedSessionId}
+          close={closeDialog}
+          act={sessionAction}
+          notice={notice}
+        />
+      )}
+      {dialog?.kind === "picker" && (
         <Picker
-          kind={dialog}
+          mode={dialog.mode}
           commands={commands}
           detached={resources.filter(
             (t) => !paneIds(layout?.root ?? null).includes(t.id),

@@ -1,8 +1,8 @@
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { parseLayout, paneIds } from "@workbench/protocol";
-import type { workspaceStore } from "../../state/workspace.js";
-import type { createTerminalState } from "../../state/terminals.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
+import type { TerminalState } from "../../state/terminals.js";
 
 export function registerUpdateLayout(
   app: Hono,
@@ -10,8 +10,8 @@ export function registerUpdateLayout(
     workspace,
     terminalState,
   }: {
-    workspace: ReturnType<typeof workspaceStore>;
-    terminalState: ReturnType<typeof createTerminalState>;
+    workspace: WorkspaceStore;
+    terminalState: TerminalState;
   },
 ) {
   app.put("/api/layout", bodyLimit({ maxSize: 32 * 1024 }), async (c) => {

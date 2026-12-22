@@ -1,11 +1,17 @@
 import { startLinkServer } from "./state/links.js";
-import { registerForwards } from "./forwards.js";
+import { createForwards } from "./state/forwards.js";
+import { pullCache } from "./state/pulls.js";
+import { registerAgents } from "./routes/agents/index.js";
+import { registerResources } from "./routes/resources/index.js";
+import { registerPulls } from "./routes/resources/pulls.js";
+import { registerForwards } from "./routes/sessions/$id/forwards/index.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { serve } from "@hono/node-server";
+import { serve, type ServerType } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { matchedRoutes } from "hono/route";
+import { Hono, type Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { WebSocketServer } from "ws";
 import { MAX_MESSAGE_BYTES } from "@workbench/protocol";
@@ -14,15 +20,22 @@ import { workspaceStore } from "./state/workspace.js";
 import { monitorAgents } from "./state/agents.js";
 import { createTerminalState } from "./state/terminals.js";
 import { createTmux } from "./tmux.js";
-import { registerLogin } from "./routes/login/index.js";
-import { registerGetSession } from "./routes/session/index.js";
+import { registerLogin } from "./routes/auth/login.js";
+import { registerAuthSession } from "./routes/auth/session.js";
 import { registerGetWorkspace } from "./routes/workspace/index.js";
 import { registerUpdateSessions } from "./routes/sessions/index.js";
 import { registerUpdateLayout } from "./routes/layout/index.js";
 import { registerCreateTerminal } from "./routes/terminals/index.js";
 import { registerTerminal } from "./routes/terminals/$id.js";
 import { registerRecreateTerminal } from "./routes/terminals/$id.recreate.js";
-import { registerTerminalWebSocket } from "./routes/terminal/index.js";
+import {
+  registerTerminalWebSocket,
+  terminalConnectPath,
+} from "./routes/terminals/$id.connect.js";
+
+function isTerminalConnection(c: Context) {
+  return matchedRoutes(c).some((route) => route.path === terminalConnectPath);
+}
 
 export interface BridgeConfig {
   hostname: string;
@@ -36,7 +49,12 @@ export interface BridgeConfig {
   tmuxSocket: string;
 }
 
-export function startBridge(config: BridgeConfig) {
+export interface Bridge {
+  readonly server: ServerType;
+  close(): Promise<void>;
+}
+
+export function startBridge(config: BridgeConfig): Bridge {
   const allowed = new URL(config.origin);
   if (allowed.origin !== config.origin)
     throw new Error("Origin must contain only scheme, host and port");
@@ -67,13 +85,28 @@ export function startBridge(config: BridgeConfig) {
   const terminalState = createTerminalState();
   const tmux = createTmux(config.tmuxSocket);
   const agents = monitorAgents(tmux.socket, () => workspace.get().terminals);
+  const pulls = pullCache(() => workspace.get().sessions);
+  const forwards = createForwards(
+    tmux.socket,
+    () => workspace.get().terminals,
+    config.hostname,
+    config.forwardPort,
+  );
+  const links = startLinkServer(
+    config.stateDir,
+    workspace,
+    async (id) =>
+      (await tmux.running(id)) &&
+      !terminalState.deleting.has(id) &&
+      !terminalState.deletingSession,
+  );
   const app = new Hono();
 
   app.use("*", async (c, next) => {
     if (c.req.header("host") !== allowed.host)
       return c.text("Unexpected host", 403);
     await next();
-    if (c.req.path !== "/api/terminal") {
+    if (!isTerminalConnection(c)) {
       c.header("X-Content-Type-Options", "nosniff");
       c.header("Referrer-Policy", "no-referrer");
       c.header("Cache-Control", "no-store");
@@ -84,11 +117,11 @@ export function startBridge(config: BridgeConfig) {
     }
   });
   app.use("/api/*", async (c, next) => {
-    if (c.req.method !== "GET" || c.req.path === "/api/terminal") {
+    if (c.req.method !== "GET" || isTerminalConnection(c)) {
       if (c.req.header("origin") !== config.origin)
         return c.text("Unexpected origin", 403);
     }
-    if (c.req.path !== "/api/login") {
+    if (c.req.path !== "/api/auth/login") {
       const session = getCookie(c, "workbench");
       const expires = session && authState.sessions.get(session);
       if (!expires || expires <= Date.now())
@@ -103,30 +136,19 @@ export function startBridge(config: BridgeConfig) {
     authState,
     secureCookie: allowed.protocol === "https:",
   });
-  registerGetSession(app, { terminalState });
+  registerAuthSession(app);
   registerGetWorkspace(app, { workspace });
-  app.get("/api/agents", async (c) => c.json(await agents.get()));
-  const closeForwards = registerForwards(
-    app,
-    tmux.socket,
-    () => workspace.get().terminals,
-    config.hostname,
-    config.forwardPort,
-  );
+  registerAgents(app, agents);
+  registerResources(app, forwards);
+  registerPulls(app, workspace, pulls);
+  registerForwards(app, forwards);
   registerUpdateSessions(app, {
+    pulls,
     workspace,
     terminalState,
     tmux,
     workspaceDir: config.workspaceDir,
   });
-  const links = startLinkServer(
-    config.stateDir,
-    workspace,
-    async (id) =>
-      (await tmux.running(id)) &&
-      !terminalState.deleting.has(id) &&
-      !terminalState.deletingSession,
-  );
   registerUpdateLayout(app, { workspace, terminalState });
   registerCreateTerminal(app, { workspace, terminalState });
   registerTerminal(app, { workspace, terminalState, tmux });
@@ -159,7 +181,7 @@ export function startBridge(config: BridgeConfig) {
     close: async () => {
       links.close();
       agents.close();
-      closeForwards();
+      forwards.close();
       for (const detach of terminalState.controllers.values()) detach();
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolveClose) =>

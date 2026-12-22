@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { setCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
-import type { createAuthState } from "../../state/auth.js";
+import type { AuthState } from "../../state/auth.js";
 
 export function registerLogin(
   app: Hono,
@@ -10,11 +10,11 @@ export function registerLogin(
     authState,
     secureCookie,
   }: {
-    authState: ReturnType<typeof createAuthState>;
+    authState: AuthState;
     secureCookie: boolean;
   },
 ) {
-  app.post("/api/login", bodyLimit({ maxSize: 1024 }), async (c) => {
+  app.post("/api/auth/login", bodyLimit({ maxSize: 1024 }), async (c) => {
     authState.loginAttempts = authState.loginAttempts.filter(
       (at) => at > Date.now() - 60_000,
     );

@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
@@ -15,17 +21,23 @@ const plugin = fileURLToPath(
 const imports =
   'import { mutationOptions, type QueryClient } from "@tanstack/preact-query";\n';
 
-function lint(code, fix = false) {
-  const dir = mkdtempSync(join(tmpdir(), "mutation-context-lint-"));
+function lint(code, fix = false, routeFile) {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-lint-"));
   try {
     const config = join(dir, ".oxlintrc.json");
-    const fixture = join(dir, "fixture.ts");
+    const fixture = routeFile
+      ? join(dir, "apps/bridge/src/api", routeFile)
+      : join(dir, "fixture.ts");
+    mkdirSync(dirname(fixture), { recursive: true });
+    const rule = routeFile
+      ? "route-directory"
+      : "prefer-mutation-context-client";
     writeFileSync(
       config,
       JSON.stringify({
         categories: { correctness: "off" },
         jsPlugins: [{ name: "workbench", specifier: plugin }],
-        rules: { "workbench/prefer-mutation-context-client": "warn" },
+        rules: { ["workbench/" + rule]: "warn" },
       }),
     );
     writeFileSync(fixture, code);
@@ -183,4 +195,38 @@ import type { QueryClient as Cache } from "@tanstack/query-core";
 export function options(client: Cache) {
   return mutationOptions({ "onSuccess": () => client.clear() });
 }`);
+});
+
+test("allows nested route groups, WebSocket path constants and middleware", () => {
+  const result = lint(
+    `
+ export const path="/api/terminals/:id/connect";
+ app.get(path,handler);
+ app.post("/api/terminals",handler);
+ app.use("/api/*",middleware);
+ cache.get("/api/resources");
+ `,
+    false,
+    "routes/terminals/nested/connect.ts",
+  );
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test("reports misplaced endpoints and paths that cannot be checked", () => {
+  const code = `
+ const path="/api/resources/pulls";
+ app.get(path,handler);
+ app.delete("/api/sessions/:id/forwards/:forwardId",handler);
+ app.on(["GET","POST"], dynamic, handler);
+ `;
+  const { diagnostics } = lint(code, false, "routes/session/index.ts");
+  assert.equal(diagnostics.length, 3);
+  assert.match(diagnostics[0].message, /routes\/resources\//);
+  assert.match(diagnostics[1].message, /routes\/sessions\//);
+  assert.match(diagnostics[2].message, /literal API path/);
+  assert.equal(
+    lint('app.get("/api/agents",handler)', false, "server.ts").diagnostics
+      .length,
+    1,
+  );
 });

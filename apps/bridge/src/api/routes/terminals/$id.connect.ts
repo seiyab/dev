@@ -8,10 +8,12 @@ import {
   parseClientMessage,
   type ServerMessage,
 } from "@workbench/protocol";
-import type { workspaceStore } from "../../state/workspace.js";
-import type { createTerminalState } from "../../state/terminals.js";
-import type { createAuthState } from "../../state/auth.js";
-import type { createTmux } from "../../tmux.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
+import type { TerminalState } from "../../state/terminals.js";
+import type { AuthState } from "../../state/auth.js";
+import type { Tmux } from "../../tmux.js";
+
+export const terminalConnectPath = "/api/terminals/:id/connect";
 
 export function registerTerminalWebSocket(
   app: Hono,
@@ -25,10 +27,10 @@ export function registerTerminalWebSocket(
     workspaceDir,
     shell,
   }: {
-    workspace: ReturnType<typeof workspaceStore>;
-    terminalState: ReturnType<typeof createTerminalState>;
-    authState: ReturnType<typeof createAuthState>;
-    tmux: ReturnType<typeof createTmux>;
+    workspace: WorkspaceStore;
+    terminalState: TerminalState;
+    authState: AuthState;
+    tmux: Tmux;
     tmuxConfig: string;
     linkSocket: string;
     workspaceDir: string;
@@ -36,11 +38,11 @@ export function registerTerminalWebSocket(
   },
 ) {
   app.get(
-    "/api/terminal",
+    terminalConnectPath,
     async (c, next) => {
       if (c.req.query("v") !== String(PROTOCOL_VERSION))
         return c.text("Unsupported protocol", 400);
-      const id = c.req.query("id") ?? "terminal";
+      const id = c.req.param("id");
       const resource = workspace.get().terminals.find((t) => t.id === id);
       if (!resource) return c.text("Unknown terminal", 404);
       if (terminalState.deletingSession || terminalState.deleting.has(id))
@@ -58,7 +60,7 @@ export function registerTerminalWebSocket(
       const authenticationExpiry = authState.sessions.get(
         getCookie(c, "workbench")!,
       )!;
-      const id = c.req.query("id") ?? "terminal";
+      const id = c.req.param("id")!;
       let terminal: pty.IPty | undefined;
       let socket: WebSocket | undefined;
       let pending = 0;

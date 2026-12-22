@@ -2,8 +2,8 @@ import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_TERMINALS } from "@workbench/protocol";
-import type { workspaceStore } from "../../state/workspace.js";
-import type { createTerminalState } from "../../state/terminals.js";
+import type { WorkspaceStore } from "../../state/workspace.js";
+import type { TerminalState } from "../../state/terminals.js";
 
 export function registerCreateTerminal(
   app: Hono,
@@ -11,8 +11,8 @@ export function registerCreateTerminal(
     workspace,
     terminalState,
   }: {
-    workspace: ReturnType<typeof workspaceStore>;
-    terminalState: ReturnType<typeof createTerminalState>;
+    workspace: WorkspaceStore;
+    terminalState: TerminalState;
   },
 ) {
   app.post("/api/terminals", bodyLimit({ maxSize: 1024 }), async (c) => {

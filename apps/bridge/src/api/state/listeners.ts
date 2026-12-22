@@ -27,7 +27,14 @@ export function listeningSockets(table: string) {
     });
 }
 
-async function processInfo(pid: string) {
+interface ProcessInfo {
+  pid: string;
+  parent: string;
+  start: string;
+  name: string;
+}
+
+async function processInfo(pid: string): Promise<ProcessInfo> {
   const stat = await readFile("/proc/" + pid + "/stat", "utf8");
   const end = stat.lastIndexOf(")");
   const fields = stat.slice(end + 2).split(" ");
@@ -83,7 +90,7 @@ export async function discover(
         .length === 1
     );
   };
-  const processes = new Map<string, Awaited<ReturnType<typeof processInfo>>>();
+  const processes = new Map<string, ProcessInfo>();
   for (const pid of await readdir("/proc")) {
     if (!/^\d+$/.test(pid)) continue;
     const info = await processInfo(pid).catch(() => undefined);

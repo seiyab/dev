@@ -14,6 +14,10 @@ export default defineConfig({
   ],
   overrides: [
     {
+      files: ["apps/bridge/src/**/*.{js,ts}"],
+      rules: { "workbench/route-directory": "error" },
+    },
+    {
       files: ["apps/web/**/*.{js,jsx,ts,tsx}"],
       // Use the preset's plugin rules; keep Oxlint's existing core rule policy.
       rules: {
