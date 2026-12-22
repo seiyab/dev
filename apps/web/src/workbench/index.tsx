@@ -1,6 +1,6 @@
-import { SessionLabel } from "./directory-picker.js";
-import { usePullObservations } from "./pulls.js";
-import { Resources } from "./resources.js";
+import { SessionLabel } from "../directory-picker.js";
+import { usePullObservations } from "../pulls.js";
+import { Resources } from "../resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
@@ -10,11 +10,11 @@ import {
   saveLayoutMutationOptions,
   workspaceQuery,
   sessionMutationOptions,
-} from "./api.js";
+} from "../api.js";
 import {
   SessionDialog,
   type SessionDialogInitialView,
-} from "./session-dialog.js";
+} from "../session-dialog.js";
 import styles from "./workbench.module.css";
 import {
   useCallback,
@@ -35,116 +35,17 @@ import {
   type TerminalResource,
   type WorkspaceState,
 } from "@workbench/protocol";
-import { TerminalPane, type TerminalHandle } from "./terminal-pane.js";
-import { neighbor, placements, resizePane, type Rect } from "./layout.js";
+import { TerminalPane, type TerminalHandle } from "../terminal-pane.js";
+import { neighbor, placements, resizePane, type Rect } from "../layout.js";
 
-interface Command {
-  id: string;
-  label: string;
-  key: string;
-  run: () => void;
-}
-type PickerMode = "commands" | "terminals";
+import { CommandPicker, type Command } from "./command-picker.js";
+import { DetachedTerminalPicker } from "./detached-terminal-picker.js";
+
 type DialogState =
   | { kind: "resources" }
-  | { kind: "picker"; mode: PickerMode }
-  | { kind: "sessions"; mode: SessionDialogInitialView };
-
-function Picker({
-  mode,
-  commands,
-  detached,
-  close,
-  reopen,
-  terminate,
-  notice,
-}: {
-  mode: PickerMode;
-  commands: Command[];
-  detached: TerminalResource[];
-  close: () => void;
-  reopen: (id: string) => void;
-  terminate: (id: string) => void;
-  notice: string;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    dialog.current?.showModal();
-    dialog.current?.querySelector("input")?.focus();
-  }, []);
-  return (
-    <dialog
-      class={styles.dialog}
-      ref={dialog}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      aria-labelledby="picker-title"
-    >
-      <div class={styles.dialogHeading}>
-        <h2 id="picker-title">
-          {mode === "commands" ? "Workbench commands" : "Detached terminals"}
-        </h2>
-        <button onClick={close} aria-label="Close dialog">
-          ×
-        </button>
-      </div>
-      <input
-        aria-label="Filter"
-        placeholder="Filter…"
-        value={query}
-        onInput={(e) => setQuery(e.currentTarget.value)}
-      />
-      <div class={styles.pickerItems}>
-        {notice && <p role="alert">{notice}</p>}
-        {mode === "commands"
-          ? commands
-              .filter((c) =>
-                c.label.toLowerCase().includes(query.toLowerCase()),
-              )
-              .map((command) => (
-                <button
-                  class={styles.commandItem}
-                  onClick={() => {
-                    close();
-                    command.run();
-                  }}
-                  key={command.id}
-                >
-                  <span>{command.label}</span>
-                  {command.key && <kbd>Ctrl-g {command.key}</kbd>}
-                </button>
-              ))
-          : detached
-              .filter((t) =>
-                t.title.toLowerCase().includes(query.toLowerCase()),
-              )
-              .map((terminal) => (
-                <div class={styles.detachedItem} key={terminal.id}>
-                  <button
-                    class={styles.commandItem}
-                    onClick={() => reopen(terminal.id)}
-                  >
-                    <span>Reopen {terminal.title}</span>
-                    <span class={styles.muted}>{terminal.id.slice(0, 8)}</span>
-                  </button>
-                  <button
-                    onClick={() => terminate(terminal.id)}
-                    aria-label={`Terminate ${terminal.title}`}
-                  >
-                    Terminate
-                  </button>
-                </div>
-              ))}
-        {mode === "terminals" && detached.length === 0 && (
-          <p>No detached terminals. Closing a pane keeps its terminal here.</p>
-        )}
-      </div>
-    </dialog>
-  );
-}
+  | { kind: "terminals" }
+  | { kind: "commands" }
+  | { kind: "sessions"; initialView: SessionDialogInitialView };
 
 export function Workbench({ onAuthRequired }: { onAuthRequired: () => void }) {
   const workspace = useQuery(workspaceQuery());
@@ -275,7 +176,7 @@ function LoadedWorkbench({
     if (!blocked.current) setNotice("");
     setDialog(next);
     changeMode("normal");
-    if (next.kind === "picker" && next.mode === "terminals")
+    if (next.kind === "terminals")
       void queryClient
         .invalidateQueries(
           { queryKey: ecq.keyOf(workspaceQuery) },
@@ -425,13 +326,14 @@ function LoadedWorkbench({
       id: "sessions",
       label: "Switch / manage sessions",
       key: "s",
-      run: () => openDialog({ kind: "sessions", mode: "sessions" }),
+      run: () => openDialog({ kind: "sessions", initialView: "sessions" }),
     },
     {
       id: "create-session",
       label: "Create session",
       key: "n",
-      run: () => openDialog({ kind: "sessions", mode: "create-session" }),
+      run: () =>
+        openDialog({ kind: "sessions", initialView: "create-session" }),
     },
     {
       id: "split-x",
@@ -500,13 +402,13 @@ function LoadedWorkbench({
       id: "terminals",
       label: "Reopen detached terminal",
       key: "d",
-      run: () => openDialog({ kind: "picker", mode: "terminals" }),
+      run: () => openDialog({ kind: "terminals" }),
     },
     {
       id: "commands",
       label: "Command palette / binding help",
       key: "p / ?",
-      run: () => openDialog({ kind: "picker", mode: "commands" }),
+      run: () => openDialog({ kind: "commands" }),
     },
     {
       id: "literal",
@@ -645,11 +547,7 @@ function LoadedWorkbench({
               </p>
               {initialState.selectedSessionId ? (
                 <>
-                  <button
-                    onClick={() =>
-                      openDialog({ kind: "picker", mode: "terminals" })
-                    }
-                  >
+                  <button onClick={() => openDialog({ kind: "terminals" })}>
                     Detached terminals
                   </button>{" "}
                   <button
@@ -663,7 +561,7 @@ function LoadedWorkbench({
               ) : (
                 <button
                   onClick={() =>
-                    openDialog({ kind: "sessions", mode: "sessions" })
+                    openDialog({ kind: "sessions", initialView: "sessions" })
                   }
                 >
                   Choose session
@@ -677,7 +575,9 @@ function LoadedWorkbench({
         {mode === "normal" && !notice && (
           <button
             class={styles.session}
-            onClick={() => openDialog({ kind: "sessions", mode: "sessions" })}
+            onClick={() =>
+              openDialog({ kind: "sessions", initialView: "sessions" })
+            }
             title={session?.directory}
           >
             <strong>LOCAL</strong>{" "}
@@ -721,9 +621,7 @@ function LoadedWorkbench({
           }}
         />
 
-        <button
-          onClick={() => openDialog({ kind: "picker", mode: "commands" })}
-        >
+        <button onClick={() => openDialog({ kind: "commands" })}>
           Ctrl-g ? Help
         </button>
       </footer>
@@ -731,7 +629,7 @@ function LoadedWorkbench({
         <SessionDialog
           branches={branches.data ?? {}}
           observations={observations}
-          initialView={dialog.mode}
+          initialView={dialog.initialView}
           sessions={initialState.sessions.map((session) =>
             session.id === initialState.selectedSessionId && layout
               ? { ...session, layout }
@@ -743,11 +641,16 @@ function LoadedWorkbench({
           notice={notice}
         />
       )}
-      {dialog?.kind === "picker" && (
-        <Picker
-          mode={dialog.mode}
+      {dialog?.kind === "commands" && (
+        <CommandPicker
           commands={commands}
-          detached={resources.filter(
+          close={closeDialog}
+          notice={notice}
+        />
+      )}
+      {dialog?.kind === "terminals" && (
+        <DetachedTerminalPicker
+          terminals={resources.filter(
             (t) => !paneIds(layout?.root ?? null).includes(t.id),
           )}
           close={closeDialog}
@@ -755,9 +658,7 @@ function LoadedWorkbench({
             closeDialog();
             insert(id, "x");
           }}
-          terminate={(id) => {
-            void terminate(id);
-          }}
+          terminate={terminate}
           notice={notice}
         />
       )}
