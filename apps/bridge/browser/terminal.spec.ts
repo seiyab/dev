@@ -453,16 +453,14 @@ test("terminal mutations update the query cache even when invalidation refetches
   await expect(page.locator("[data-pane-id]")).toHaveCount(1);
 });
 
-async function createSession(page: Page, name: string, directory: string) {
-  await prefix(page, "p");
-  await page
-    .getByRole("button", { name: "Create session", exact: true })
-    .click();
-  await page.getByLabel("Session name").fill(name);
-  await page.getByLabel("Working directory").fill(directory);
-  await page
-    .getByRole("button", { name: "Create session", exact: true })
-    .click();
+async function createSession(page: Page, directory: string) {
+  await prefix(page, "n");
+  const input = page.getByLabel("Working directory");
+  await expect(input).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(input).toBeFocused();
+  await input.fill(directory);
+  await input.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("[data-pane-id]").getByRole("status")).toHaveText(
     "Connected",
@@ -506,7 +504,8 @@ test("session picker follows Codex attention to a detached terminal", async ({
   await prefix(page, "x");
   await expect(page.locator("[data-pane-id]")).toHaveCount(0);
   await saved(page);
-  await createSession(page, "Other task", ".");
+  mkdirSync(join(dir, "other"));
+  await createSession(page, "other");
   await page.reload();
   await expect(page.locator("[data-pane-id]").getByRole("status")).toHaveText(
     "Connected",
@@ -554,9 +553,16 @@ test("session picker supports keyboard navigation, search, and creation", async 
   const original = picker.getByRole("button", { name: /^Switch to Default/ });
   await expect(original).toBeFocused();
   await page.keyboard.press("n");
-  const name = picker.getByLabel("Session name");
-  await expect(name).toBeFocused();
-  await name.fill("jnkrd");
+  await expect(picker.getByRole("listbox")).toBeFocused();
+  mkdirSync(join(dir, "jnkrd"));
+  await page.keyboard.press("/");
+  await page.keyboard.type("../missing");
+  await page.keyboard.press("Enter");
+  await expect(picker.getByRole("alert")).toContainText("existing directory");
+  await expect(picker.getByLabel("Working directory")).toBeFocused();
+  await picker.getByLabel("Working directory").fill("");
+  await page.keyboard.type("jnkrd");
+  await expect(picker.getByRole("option")).toContainText("jnkrd");
   await page.keyboard.press("Enter");
   await expect(picker).toHaveCount(0);
 
@@ -598,7 +604,7 @@ test("directory sessions preserve independent shells, layouts, and selection", a
   await prefix(page, "%");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await saved(page);
-  await createSession(page, "Project", "project");
+  await createSession(page, "project");
   await command(page, "printf 'DIRECTORY_%s\\n' \"$PWD\"");
   await expect(page.locator(".xterm-rows")).toContainText(
     `DIRECTORY_${join(dir, "project")}`,
@@ -639,18 +645,15 @@ test("directory sessions preserve independent shells, layouts, and selection", a
   ).toHaveCount(1);
 });
 
-test("session shortcuts rename and confirm deletion", async ({ page }) => {
+test("session picker omits rename and confirms deletion", async ({ page }) => {
   await command(page, "touch session-file");
   await prefix(page, "s");
   await page.getByRole("button", { name: /Switch to Default/ }).press("r");
-  await page.getByLabel("Session name").fill("Renamed");
-  await page.getByRole("button", { name: "Save name" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await prefix(page, "s");
-  await page.getByRole("button", { name: /Switch to Renamed/ }).press("d");
+  await expect(page.getByRole("button", { name: /Rename/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /Switch to Default/ }).press("d");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
-    .getByRole("button", { name: "Delete Renamed", exact: true })
+    .getByRole("button", { name: "Delete Default", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Delete session and terminate terminals" })
@@ -669,11 +672,12 @@ test("session shortcuts rename and confirm deletion", async ({ page }) => {
       stdio: "ignore",
     }),
   ).toThrow();
-  await createSession(page, "Fresh", ".");
+  await createSession(page, ".");
 });
 
 test("switching sessions waits for queued layout saves", async ({ page }) => {
-  await createSession(page, "Other", ".");
+  mkdirSync(join(dir, "Other"));
+  await createSession(page, "Other");
   await switchSession(page, "Default");
   await expect(page.locator("[data-pane-id]").getByRole("status")).toHaveText(
     "Connected",
@@ -779,4 +783,48 @@ test("inspect and forward a detached terminal service", async ({ page }) => {
   expect((await next.reload())?.status()).toBe(403);
   await next.close();
   await tab.close();
+});
+
+test("directory navigation, live branches and duplicate switching", async ({
+  page,
+}) => {
+  mkdirSync(join(dir, "alpha"));
+  mkdirSync(join(dir, "beta"));
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: join(dir, "beta") });
+  git("init", "-b", "main");
+  await prefix(page, "n");
+  const selected = page.locator('[role="option"][aria-selected="true"]');
+  await expect(selected).toContainText("alpha");
+  await page.keyboard.press("j");
+  await expect(selected).toContainText("beta");
+  await page.keyboard.press("k");
+  await expect(selected).toContainText("alpha");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Working directory")).toHaveValue("beta/");
+  await expect(selected).toContainText("main");
+  await page.keyboard.press("Control+[");
+  await expect(page.getByRole("listbox")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const bar = page.locator("[data-layout-status]");
+  await expect(bar).toContainText("main");
+  git("switch", "-c", "topic");
+  await expect(bar).toContainText("topic", { timeout: 8000 });
+  await switchSession(page, "Default");
+  await createSession(page, "beta/.");
+  await expect(bar).toContainText("topic");
+  await prefix(page, "s");
+  await expect(page.locator("[data-session-id]")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: /^Switch to beta/ }),
+  ).toBeFocused();
+  await page.keyboard.press("d");
+  await page
+    .getByRole("button", { name: "Delete session and terminate terminals" })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await prefix(page, "n");
+  await expect(selected).toContainText("beta");
+  await expect(page.getByText("Recent", { exact: true })).toBeVisible();
 });

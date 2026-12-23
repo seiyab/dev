@@ -2,6 +2,7 @@ import { ecq } from "@seiyab/ecq";
 import { mutationOptions } from "@tanstack/preact-query";
 import type {
   AgentStatus,
+  DirectoryChoice,
   PullObservations,
   ServiceListener,
   Layout,
@@ -143,3 +144,18 @@ export const sessionMutationOptions = mutationOptions({
     client.setQueryData(workspaceQuery().queryKey, state);
   },
 });
+
+export const directoryQuery = ecq.query(
+  (path: string) =>
+    request<DirectoryChoice[]>(
+      "/api/sessions/directories?q=" + encodeURIComponent(path),
+    ),
+  { key: "directories" },
+);
+export const branchesQuery = ecq.query(
+  (id: string) =>
+    request<Record<string, string>>(
+      "/api/sessions/branches?id=" + encodeURIComponent(id),
+    ),
+  { key: "branches" },
+);

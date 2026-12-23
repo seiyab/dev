@@ -38,19 +38,11 @@
   text-align: left;
   min-width: 180px;
 }
-.select small {
-  display: block;
-  overflow-wrap: anywhere;
-}
 .sessionTitle {
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-wrap: anywhere;
-}
-.dialog label {
-  display: block;
-  margin: 16px 0;
 }
 .dialog input {
   display: block;
@@ -97,4 +89,57 @@
   flex-wrap: wrap;
   gap: 4px 12px;
   margin: 4px 0;
+}
+.label,
+.label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  min-width: 0;
+}
+.label {
+  gap: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.label > span,
+.label > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.label svg {
+  flex: none;
+}
+.branch,
+.group {
+  color: var(--muted);
+}
+.group {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 12px 10px 6px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  cursor: pointer;
+  border-radius: 4px;
+  border-left: 3px solid transparent;
+}
+.choice:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.choice[aria-selected="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.choice small {
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

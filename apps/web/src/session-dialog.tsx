@@ -1,6 +1,7 @@
+import { DirectoryPicker, SessionLabel, basename } from "./directory-picker.js";
 import { ResourceBadge, StatusIcon } from "./resource-badge.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
 import {
   MAX_PANES,
@@ -11,11 +12,11 @@ import {
 import { agentsQuery } from "./api.js";
 import styles from "./session-dialog.module.css";
 
-export type SessionDialogInitialView =
-  "sessions" | "create-session" | "rename-session";
+export type SessionDialogInitialView = "sessions" | "create-session";
 
 export function SessionDialog({
   initialView,
+  branches,
   sessions,
   selectedId,
   close,
@@ -24,6 +25,7 @@ export function SessionDialog({
   observations,
 }: {
   initialView: SessionDialogInitialView;
+  branches: Record<string, string>;
   sessions: WorkSession[];
   selectedId: string | null;
   close: () => void;
@@ -41,10 +43,6 @@ export function SessionDialog({
   );
   const [target, setTarget] = useState<WorkSession | undefined>(selected);
   const [query, setQuery] = useState("");
-  const [name, setName] = useState(
-    initialView === "rename-session" ? (selected?.name ?? "") : "",
-  );
-  const [directory, setDirectory] = useState(selected?.directory ?? ".");
   const [busy, setBusy] = useState(false);
   const agentQuery = useQuery({
     ...agentsQuery(),
@@ -53,19 +51,15 @@ export function SessionDialog({
     gcTime: 0,
   });
   const agents = agentQuery.isError ? [] : (agentQuery.data ?? []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     dialog.current?.showModal();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (view === "sessions") {
       focusSession();
       return;
     }
-    dialog.current
-      ?.querySelector<HTMLInputElement | HTMLButtonElement>(
-        "input, button[data-initial-focus]",
-      )
-      ?.focus();
+    dialog.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
   }, [view]);
   function focusSession() {
     const current = list.current?.querySelector<HTMLButtonElement>(
@@ -77,19 +71,14 @@ export function SessionDialog({
     (current ?? first ?? create.current)?.focus();
   }
   function showCreateForm() {
-    setName("");
     setView("create-session");
-  }
-  function showRenameForm(session: WorkSession) {
-    setTarget(session);
-    setName(session.name);
-    setView("rename-session");
   }
   function showDeleteForm(session: WorkSession) {
     setTarget(session);
     setView("delete");
   }
   function handleKeyDown(event: KeyboardEvent) {
+    if (event.defaultPrevented) return;
     const controlBracket =
       event.key === "[" &&
       event.ctrlKey &&
@@ -136,15 +125,13 @@ export function SessionDialog({
         event.preventDefault();
         showCreateForm();
         break;
-      case "r":
       case "d": {
         if (!(event.target instanceof HTMLElement)) return;
         const row = event.target.closest<HTMLElement>("[data-session-id]");
         const session = sessions.find((s) => s.id === row?.dataset.sessionId);
         if (!session) return;
         event.preventDefault();
-        if (event.key === "r") showRenameForm(session);
-        else showDeleteForm(session);
+        showDeleteForm(session);
         break;
       }
       case "j":
@@ -193,9 +180,7 @@ export function SessionDialog({
             ? "Work sessions"
             : view === "create-session"
               ? "Create session"
-              : view === "delete"
-                ? "Delete session"
-                : "Rename session"}
+              : "Delete session"}
         </h2>
         <button disabled={busy} onClick={close} aria-label="Close dialog">
           ×
@@ -219,7 +204,7 @@ export function SessionDialog({
                 pulls: pullResources(s.pulls, observations),
               }))
               .filter(({ s, pulls }) =>
-                `${s.name} ${s.directory} ${pulls
+                `${s.name ?? ""} ${s.directory} ${branches[s.directory] ?? ""} ${pulls
                   .map((p) => p.label + " " + (p.title ?? ""))
                   .join(" ")}`
                   .toLowerCase()
@@ -255,6 +240,15 @@ export function SessionDialog({
                       class={styles.select}
                       aria-current={s.id === selectedId ? "true" : undefined}
                       aria-description={status}
+                      aria-label={[
+                        "Switch to",
+                        s.name,
+                        basename(s.directory),
+                        branches[s.directory],
+                        s.id === selectedId ? "(current)" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                       onClick={() =>
                         void submit({
                           action: "select",
@@ -266,10 +260,7 @@ export function SessionDialog({
                       }
                     >
                       <span class={styles.sessionTitle}>
-                        <span>
-                          Switch to {s.name}
-                          {s.id === selectedId ? " (current)" : ""}
-                        </span>
+                        <SessionLabel {...s} branch={branches[s.directory]} />
                         {status && (
                           <span
                             aria-hidden="true"
@@ -287,19 +278,10 @@ export function SessionDialog({
                           ))}
                         </span>
                       )}
-                      <small>{s.directory}</small>
                     </button>
                     <button
                       disabled={busy}
-                      aria-label={`Rename ${s.name}`}
-                      aria-keyshortcuts="r"
-                      onClick={() => showRenameForm(s)}
-                    >
-                      Rename
-                    </button>
-                    <button
-                      disabled={busy}
-                      aria-label={`Delete ${s.name}`}
+                      aria-label={`Delete ${s.name ?? basename(s.directory)}`}
                       aria-keyshortcuts="d"
                       onClick={() => showDeleteForm(s)}
                     >
@@ -321,8 +303,9 @@ export function SessionDialog({
       ) : view === "delete" ? (
         <>
           <p>
-            Delete “{target?.name}” and terminate all of its terminals? Its
-            saved layout will be removed. Files in its directory will remain.
+            Delete “{target?.name ?? target?.directory}” and terminate all of
+            its terminals? Its saved layout will be removed. Files in its
+            directory will remain.
           </p>
           <div class={styles.actions}>
             <button
@@ -343,51 +326,11 @@ export function SessionDialog({
           </div>
         </>
       ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (view === "create-session")
-              void submit({ action: "create", name, directory });
-            else if (target)
-              void submit({ action: "rename", id: target.id, name });
-          }}
-        >
-          <label>
-            Session name
-            <input
-              required
-              maxLength={80}
-              value={name}
-              onInput={(e) => setName(e.currentTarget.value)}
-            />
-          </label>
-          {view === "create-session" && (
-            <label>
-              Working directory
-              <input
-                required
-                value={directory}
-                onInput={(e) => setDirectory(e.currentTarget.value)}
-              />
-              <small>
-                Existing directory inside the workspace. Relative paths start at
-                the workspace root.
-              </small>
-            </label>
-          )}
-          <div class={styles.actions}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setView("sessions")}
-            >
-              Back
-            </button>
-            <button disabled={busy} type="submit">
-              {view === "create-session" ? "Create session" : "Save name"}
-            </button>
-          </div>
-        </form>
+        <DirectoryPicker
+          busy={busy}
+          close={close}
+          choose={(directory) => void submit({ action: "create", directory })}
+        />
       )}
     </dialog>
   );

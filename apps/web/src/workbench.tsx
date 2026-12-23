@@ -1,8 +1,10 @@
+import { SessionLabel } from "./directory-picker.js";
 import { usePullObservations } from "./pulls.js";
 import { Resources } from "./resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
+  branchesQuery,
   createTerminalMutationOptions,
   deleteTerminalMutationOptions,
   saveLayoutMutationOptions,
@@ -407,6 +409,11 @@ function LoadedWorkbench({
   const session = initialState.sessions.find(
     (s) => s.id === initialState.selectedSessionId,
   );
+  const branches = useQuery({
+    ...branchesQuery(dialog?.kind === "sessions" ? "" : (session?.id ?? "")),
+    enabled: !!session || dialog?.kind === "sessions",
+    refetchInterval: 3000,
+  });
   const commands: Command[] = [
     {
       id: "resources",
@@ -423,19 +430,9 @@ function LoadedWorkbench({
     {
       id: "create-session",
       label: "Create session",
-      key: "",
+      key: "n",
       run: () => openDialog({ kind: "sessions", mode: "create-session" }),
     },
-    ...(initialState.selectedSessionId
-      ? [
-          {
-            id: "rename-session",
-            label: "Rename session",
-            key: "",
-            run: () => openDialog({ kind: "sessions", mode: "rename-session" }),
-          },
-        ]
-      : []),
     {
       id: "split-x",
       label: "Split left / right",
@@ -683,13 +680,20 @@ function LoadedWorkbench({
             onClick={() => openDialog({ kind: "sessions", mode: "sessions" })}
             title={session?.directory}
           >
-            <strong>LOCAL</strong> {session?.name ?? "Choose session"}{" "}
-            <span class={styles.muted}>{session?.directory}</span>
+            <strong>LOCAL</strong>{" "}
+            {session ? (
+              <SessionLabel
+                {...session}
+                branch={branches.data?.[session.directory]}
+              />
+            ) : (
+              "Choose session"
+            )}
           </button>
         )}
         <span role="status" class={styles.feedback}>
           {mode === "prefix"
-            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · i resources · Esc cancel'
+            ? 'Ctrl-g → % split ↔ · " split ↕ · h/j/k/l focus · H/J/K/L resize · [ history · z zoom · x close · d detached · s sessions · n new · i resources · Esc cancel'
             : mode === "resize"
               ? "Resize mode · h/j/k/l move boundary · Escape finishes"
               : notice ||
@@ -725,6 +729,7 @@ function LoadedWorkbench({
       </footer>
       {dialog?.kind === "sessions" && (
         <SessionDialog
+          branches={branches.data ?? {}}
           observations={observations}
           initialView={dialog.mode}
           sessions={initialState.sessions.map((session) =>

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createServer as httpServer } from "node:http";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
@@ -191,13 +192,36 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     );
     const created = await api("sessions", "POST", {
       action: "create",
-      name: "Project",
       directory: "project",
       revision: state.revision,
     });
     assert.equal(created.status, 201);
     state = await created.json();
     const id = state.selectedSessionId!;
+    assert.equal(state.sessions.find((s) => s.id === id)?.name, undefined);
+    symlinkSync(join(root, "project"), join(root, "alias"));
+    const duplicate = await api("sessions", "POST", {
+      action: "create",
+      directory: "alias",
+      revision: state.revision,
+    });
+    assert.equal(duplicate.status, 200);
+    state = await duplicate.json();
+    assert.equal(state.selectedSessionId, id);
+    assert.equal(state.sessions.length, 2);
+    assert.equal(state.terminals.length, 2);
+    assert.deepEqual(
+      await (await api("sessions/directories?q=escape/")).json(),
+      [],
+    );
+    assert.deepEqual(await (await api("sessions/directories?q=proj")).json(), [
+      {
+        directory: join(root, "project"),
+        path: "project",
+        open: true,
+        recent: false,
+      },
+    ]);
     assert.equal(
       state.sessions.find((s) => s.id === id)?.directory,
       join(root, "project"),
@@ -206,6 +230,26 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       state.terminals.find((t) => t.id === state.layout.activeId)?.sessionId,
       id,
     );
+    const project = join(root, "project");
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd: project, encoding: "utf8" }).trim();
+    git("init", "-q", "-b", "main");
+    const refs = () => api("sessions/branches?id=" + id).then((r) => r.json());
+    assert.deepEqual(await refs(), { [project]: "main" });
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "commit",
+      "--allow-empty",
+      "-qm",
+      "Initial",
+    );
+    git("switch", "-q", "--detach");
+    assert.deepEqual(await refs(), {
+      [project]: git("rev-parse", "--short", "HEAD"),
+    });
     assert.equal(
       (
         await api("layout", "PUT", {
@@ -254,6 +298,13 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(state.selectedSessionId, "default");
     assert.equal(state.sessions.length, 1);
     assert.equal(state.terminals.length, 1);
+    assert.deepEqual(workspaceStore(dir, root).get().recentDirectories, [
+      join(root, "project"),
+    ]);
+    const recent = await (await api("sessions/directories")).json();
+    assert.equal(recent[0].recent, true);
+    assert.equal(recent[0].open, false);
+    assert.equal(recent[0].path, "project");
   } finally {
     await bridge.close();
     rmSync(dir, { recursive: true, force: true });
