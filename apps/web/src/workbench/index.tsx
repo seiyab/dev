@@ -10,6 +10,9 @@ import {
   saveLayoutMutationOptions,
   workspaceQuery,
   sessionMutationOptions,
+  createSessionMutationOptions,
+  selectSessionMutationOptions,
+  deleteSessionMutationOptions,
 } from "#src/api.js";
 import {
   SessionDialog,
@@ -28,7 +31,6 @@ import {
   parseLayout,
   replace,
   split,
-  type SessionAction,
   type Direction,
   type Layout,
   type TerminalResource,
@@ -111,6 +113,9 @@ function LoadedWorkbench({
   }
   const saveLayout = useMutation(saveLayoutMutationOptions);
   const createTerminal = useMutation(createTerminalMutationOptions);
+  const createSession = useMutation(createSessionMutationOptions);
+  const selectSession = useMutation(selectSessionMutationOptions);
+  const deleteSession = useMutation(deleteSessionMutationOptions);
   const mutateSession = useMutation(sessionMutationOptions);
   const deleteTerminal = useMutation(deleteTerminalMutationOptions);
   useEffect(() => {
@@ -258,20 +263,20 @@ function LoadedWorkbench({
       setNotice((error as Error).message);
     }
   }
-  async function sessionAction(action: SessionAction) {
+  async function sessionAction(
+    run: (revision: number) => Promise<WorkspaceState>,
+    restoreLayout = false,
+  ) {
     if (busy.current || blocked.current) return false;
     busy.current = true;
     changingSession.current = true;
     try {
       await queue.current;
       if (blocked.current) return false;
-      const state = await mutateSession.mutateAsync({
-        ...action,
-        revision: revision.current,
-      });
+      const state = await run(revision.current);
       revision.current = state.revision;
       if (
-        action.action === "select" &&
+        restoreLayout &&
         state.selectedSessionId === initialState.selectedSessionId
       ) {
         layoutRef.current = state.layout;
@@ -525,7 +530,9 @@ function LoadedWorkbench({
         <Resources
           observations={observations}
           session={session}
-          act={sessionAction}
+          act={(action) =>
+            sessionAction(() => mutateSession.mutateAsync(action))
+          }
           notice={notice}
           sessionId={initialState.selectedSessionId}
           terminals={resources}
@@ -556,7 +563,23 @@ function LoadedWorkbench({
           )}
           selectedId={initialState.selectedSessionId}
           close={closeDialog}
-          act={sessionAction}
+          onCreate={(directory) =>
+            sessionAction((revision) =>
+              createSession.mutateAsync({ directory, revision }),
+            )
+          }
+          onSelect={(id, terminalId) =>
+            sessionAction(
+              (revision) =>
+                selectSession.mutateAsync({ id, terminalId, revision }),
+              true,
+            )
+          }
+          onDelete={(id) =>
+            sessionAction((revision) =>
+              deleteSession.mutateAsync({ revision, id }),
+            )
+          }
           notice={notice}
         />
       )}

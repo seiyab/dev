@@ -589,7 +589,6 @@ test("PR submission links only the originating tmux session, including existing 
     }
     mkdirSync(join(f.dir, "other"));
     const other = await api("sessions", {
-      action: "create",
       name: "Other",
       directory: "other",
       revision: 0,

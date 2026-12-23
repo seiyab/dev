@@ -7,6 +7,9 @@ import type {
   ServiceListener,
   Layout,
   SessionAction,
+  CreateSessionRequest,
+  SelectSessionRequest,
+  DeleteSessionRequest,
   TerminalResource,
   WorkspaceState,
 } from "@workbench/protocol";
@@ -132,18 +135,43 @@ export const deleteTerminalMutationOptions = mutationOptions({
   },
 });
 
-export const sessionMutationOptions = mutationOptions({
-  mutationFn: (action: SessionAction & { revision: number }) =>
-    request<WorkspaceState>("/api/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(action),
-    }),
-  onSuccess: async (state, _variables, _onMutateResult, { client }) => {
-    await client.cancelQueries({ queryKey: ecq.keyOf(workspaceQuery) });
-    client.setQueryData(workspaceQuery().queryKey, state);
-  },
-});
+function workspaceMutation<T>(
+  mutationFn: (input: T) => Promise<WorkspaceState>,
+) {
+  return mutationOptions({
+    mutationFn,
+    onSuccess: async (state, _variables, _onMutateResult, { client }) => {
+      await client.cancelQueries({ queryKey: ecq.keyOf(workspaceQuery) });
+      client.setQueryData(workspaceQuery().queryKey, state);
+    },
+  });
+}
+function sendWorkspaceRequest(
+  path: string,
+  method: "POST" | "DELETE",
+  body: object,
+) {
+  return request<WorkspaceState>(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+export const createSessionMutationOptions = workspaceMutation(
+  (body: CreateSessionRequest) =>
+    sendWorkspaceRequest("/api/sessions", "POST", body),
+);
+export const selectSessionMutationOptions = workspaceMutation(
+  ({ id, ...body }: SelectSessionRequest & { id: string }) =>
+    sendWorkspaceRequest("/api/sessions/" + id + "/select", "POST", body),
+);
+export const deleteSessionMutationOptions = workspaceMutation(
+  ({ id, ...body }: DeleteSessionRequest & { id: string }) =>
+    sendWorkspaceRequest("/api/sessions/" + id, "DELETE", body),
+);
+export const sessionMutationOptions = workspaceMutation((body: SessionAction) =>
+  sendWorkspaceRequest("/api/sessions", "POST", body),
+);
 
 export const directoryQuery = ecq.query(
   (path: string) =>
