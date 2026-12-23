@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { Forwards } from "../../state/forwards.js";
+import type { Forwards } from "#src/api/state/forwards.js";
 
 export function registerResources(app: Hono, forwards: Forwards) {
   app.get("/api/resources", async (c) => {

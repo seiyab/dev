@@ -1,10 +1,10 @@
-import { startLinkServer } from "./state/links.js";
-import { createForwards } from "./state/forwards.js";
-import { pullCache } from "./state/pulls.js";
-import { registerAgents } from "./routes/agents/index.js";
-import { registerResources } from "./routes/resources/index.js";
-import { registerPulls } from "./routes/resources/pulls.js";
-import { registerForwards } from "./routes/sessions/$id/forwards/index.js";
+import { startLinkServer } from "#src/api/state/links.js";
+import { createForwards } from "#src/api/state/forwards.js";
+import { pullCache } from "#src/api/state/pulls.js";
+import { registerAgents } from "#src/api/routes/agents/index.js";
+import { registerResources } from "#src/api/routes/resources/index.js";
+import { registerPulls } from "#src/api/routes/resources/pulls.js";
+import { registerForwards } from "#src/api/routes/sessions/$id/forwards/index.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,23 +15,23 @@ import { Hono, type Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { WebSocketServer } from "ws";
 import { MAX_MESSAGE_BYTES } from "@workbench/protocol";
-import { createAuthState } from "./state/auth.js";
-import { workspaceStore } from "./state/workspace.js";
-import { monitorAgents } from "./state/agents.js";
-import { createTerminalState } from "./state/terminals.js";
+import { createAuthState } from "#src/api/state/auth.js";
+import { workspaceStore } from "#src/api/state/workspace.js";
+import { monitorAgents } from "#src/api/state/agents.js";
+import { createTerminalState } from "#src/api/state/terminals.js";
 import { createTmux } from "./tmux.js";
-import { registerLogin } from "./routes/auth/login.js";
-import { registerAuthSession } from "./routes/auth/session.js";
-import { registerGetWorkspace } from "./routes/workspace/index.js";
-import { registerUpdateSessions } from "./routes/sessions/index.js";
-import { registerUpdateLayout } from "./routes/layout/index.js";
-import { registerCreateTerminal } from "./routes/terminals/index.js";
-import { registerTerminal } from "./routes/terminals/$id.js";
-import { registerRecreateTerminal } from "./routes/terminals/$id.recreate.js";
+import { registerLogin } from "#src/api/routes/auth/login.js";
+import { registerAuthSession } from "#src/api/routes/auth/session.js";
+import { registerGetWorkspace } from "#src/api/routes/workspace/index.js";
+import { registerUpdateSessions } from "#src/api/routes/sessions/index.js";
+import { registerUpdateLayout } from "#src/api/routes/layout/index.js";
+import { registerCreateTerminal } from "#src/api/routes/terminals/index.js";
+import { registerTerminal } from "#src/api/routes/terminals/$id.js";
+import { registerRecreateTerminal } from "#src/api/routes/terminals/$id.recreate.js";
 import {
   registerTerminalWebSocket,
   terminalConnectPath,
-} from "./routes/terminals/$id.connect.js";
+} from "#src/api/routes/terminals/$id.connect.js";
 
 function isTerminalConnection(c: Context) {
   return matchedRoutes(c).some((route) => route.path === terminalConnectPath);

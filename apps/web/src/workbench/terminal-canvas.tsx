@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import type { Layout, TerminalResource } from "@workbench/protocol";
-import { placements, type Rect } from "../layout.js";
-import { TerminalPane, type TerminalHandle } from "../terminal-pane.js";
+import { placements, type Rect } from "#src/layout.js";
+import { TerminalPane, type TerminalHandle } from "#src/terminal-pane.js";
 import styles from "./terminal-canvas.module.css";
 
 function paneStyle(rect: Rect) {

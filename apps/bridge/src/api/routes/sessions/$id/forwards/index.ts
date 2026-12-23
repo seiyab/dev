@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { Forwards } from "../../../../state/forwards.js";
+import type { Forwards } from "#src/api/state/forwards.js";
 
 export function registerForwards(app: Hono, forwards: Forwards) {
   app.post(

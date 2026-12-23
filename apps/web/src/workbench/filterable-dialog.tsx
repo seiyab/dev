@@ -1,4 +1,4 @@
-import { Dialog } from "../dialog.js";
+import { Dialog } from "#src/dialog.js";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import styles from "./filterable-dialog.module.css";

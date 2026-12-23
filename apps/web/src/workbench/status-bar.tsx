@@ -1,4 +1,4 @@
-import { SessionLabel } from "../directory-picker.js";
+import { SessionLabel } from "#src/directory-picker.js";
 import type { ComponentChildren } from "preact";
 import type { WorkSession } from "@workbench/protocol";
 import styles from "./status-bar.module.css";

@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
-import type { WorkspaceStore } from "../../state/workspace.js";
-import type { TerminalState } from "../../state/terminals.js";
-import type { Tmux } from "../../tmux.js";
+import type { WorkspaceStore } from "#src/api/state/workspace.js";
+import type { TerminalState } from "#src/api/state/terminals.js";
+import type { Tmux } from "#src/api/tmux.js";
 
 export function registerRecreateTerminal(
   app: Hono,

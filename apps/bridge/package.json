@@ -2,6 +2,9 @@
   "name": "@workbench/bridge",
   "private": true,
   "type": "module",
+  "imports": {
+    "#src/*.js": "./src/*.ts"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "node --experimental-strip-types ../../scripts/build-bridge.ts",

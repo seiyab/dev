@@ -1,6 +1,6 @@
 import { StatusBar, type WorkbenchMode } from "./status-bar.js";
-import { usePullObservations } from "../pulls.js";
-import { Resources } from "../resources.js";
+import { usePullObservations } from "#src/pulls.js";
+import { Resources } from "#src/resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
@@ -10,11 +10,11 @@ import {
   saveLayoutMutationOptions,
   workspaceQuery,
   sessionMutationOptions,
-} from "../api.js";
+} from "#src/api.js";
 import {
   SessionDialog,
   type SessionDialogInitialView,
-} from "../session-dialog.js";
+} from "#src/session-dialog.js";
 import {
   useCallback,
   useEffect,
@@ -36,8 +36,8 @@ import {
 } from "@workbench/protocol";
 import { TerminalCanvas } from "./terminal-canvas.js";
 import { EmptyWorkspace, LoadingWorkspace } from "./empty-workspace.js";
-import type { TerminalHandle } from "../terminal-pane.js";
-import { neighbor, resizePane } from "../layout.js";
+import type { TerminalHandle } from "#src/terminal-pane.js";
+import { neighbor, resizePane } from "#src/layout.js";
 
 import { CommandPicker, type Command } from "./command-picker.js";
 import { DetachedTerminalPicker } from "./detached-terminal-picker.js";

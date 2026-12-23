@@ -18,7 +18,7 @@ import {
   newCapability,
   startGitBroker,
   type BrokerConfig,
-} from "../src/server.js";
+} from "#src/server.js";
 
 const exec = promisify(execFile);
 const helperPath = resolve("apps/git-broker/bin");
