@@ -1,0 +1,38 @@
+.dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  width: min(640px, 90vw);
+  padding: 20px;
+}
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+.dialogHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.dialogHeading h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 550;
+}
+.pickerItems {
+  max-height: 55vh;
+  overflow: auto;
+  margin-top: 12px;
+}
+.item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-radius: 3px;
+  padding: 11px;
+  background: transparent;
+}

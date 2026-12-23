@@ -15,7 +15,6 @@ import {
   SessionDialog,
   type SessionDialogInitialView,
 } from "../session-dialog.js";
-import styles from "./workbench.module.css";
 import {
   useCallback,
   useEffect,
@@ -36,7 +35,7 @@ import {
   type WorkspaceState,
 } from "@workbench/protocol";
 import { TerminalCanvas } from "./terminal-canvas.js";
-import { EmptyWorkspace } from "./empty-workspace.js";
+import { EmptyWorkspace, LoadingWorkspace } from "./empty-workspace.js";
 import type { TerminalHandle } from "../terminal-pane.js";
 import { neighbor, resizePane } from "../layout.js";
 
@@ -510,7 +509,7 @@ function LoadedWorkbench({
             newTerminal={() => void newPane("x")}
           />
         ) : (
-          <p class={styles.empty}>Loading workspace… {notice}</p>
+          <LoadingWorkspace notice={notice} />
         )}
       </TerminalCanvas>
       <StatusBar

@@ -1,4 +1,8 @@
-import styles from "./workbench.module.css";
+import styles from "./empty-workspace.module.css";
+
+export function LoadingWorkspace({ notice }: { notice: string }) {
+  return <p class={styles.empty}>Loading workspace… {notice}</p>;
+}
 
 export function EmptyWorkspace({
   hasSession,

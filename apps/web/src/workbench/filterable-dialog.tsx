@@ -1,7 +1,21 @@
 import { Dialog } from "../dialog.js";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import styles from "./workbench.module.css";
+import styles from "./filterable-dialog.module.css";
+
+export function PickerItem({
+  children,
+  onClick,
+}: {
+  children: ComponentChildren;
+  onClick: () => void;
+}) {
+  return (
+    <button class={styles.item} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
 
 export function FilterableDialog({
   title,

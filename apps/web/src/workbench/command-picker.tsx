@@ -1,5 +1,4 @@
-import { FilterableDialog } from "./filterable-dialog.js";
-import styles from "./workbench.module.css";
+import { FilterableDialog, PickerItem } from "./filterable-dialog.js";
 
 export interface Command {
   id: string;
@@ -23,8 +22,7 @@ export function CommandPicker({
         commands
           .filter((c) => c.label.toLowerCase().includes(query))
           .map((command) => (
-            <button
-              class={styles.commandItem}
+            <PickerItem
               onClick={() => {
                 close();
                 command.run();
@@ -33,7 +31,7 @@ export function CommandPicker({
             >
               <span>{command.label}</span>
               {command.key && <kbd>Ctrl-g {command.key}</kbd>}
-            </button>
+            </PickerItem>
           ))
       }
     </FilterableDialog>

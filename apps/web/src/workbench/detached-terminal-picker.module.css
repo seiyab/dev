@@ -1,0 +1,8 @@
+.detachedItem {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.muted {
+  color: var(--muted);
+}

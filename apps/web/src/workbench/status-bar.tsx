@@ -1,7 +1,7 @@
 import { SessionLabel } from "../directory-picker.js";
 import type { ComponentChildren } from "preact";
 import type { WorkSession } from "@workbench/protocol";
-import styles from "./workbench.module.css";
+import styles from "./status-bar.module.css";
 
 export type WorkbenchMode = "normal" | "prefix" | "resize";
 

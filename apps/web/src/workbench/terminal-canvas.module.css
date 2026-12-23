@@ -1,0 +1,17 @@
+.canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin: 1px;
+}
+.pane {
+  background: var(--surface);
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.activePane {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-ring);
+}
