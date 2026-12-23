@@ -1,3 +1,4 @@
+import { registerSessionPulls } from "#src/api/routes/sessions/$id/pulls/index.js";
 import { registerDeleteSession } from "#src/api/routes/sessions/$id.js";
 import { registerSelectSession } from "#src/api/routes/sessions/$id.select.js";
 import { registerWorkspaceDirectories } from "#src/api/routes/workspace/directories.js";
@@ -146,8 +147,8 @@ export function startBridge(config: BridgeConfig): Bridge {
   registerForwards(app, forwards);
   registerWorkspaceDirectories(app, workspace, workspaceRoot);
   registerSessionBranches(app, workspace, workspaceRoot);
+  registerSessionPulls(app, { workspace, terminalState, pulls });
   registerCreateSession(app, {
-    pulls,
     workspace,
     terminalState,
     root: workspaceRoot,

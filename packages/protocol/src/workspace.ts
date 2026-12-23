@@ -55,12 +55,8 @@ export type CreateSessionRequest = {
 };
 export type SelectSessionRequest = { revision: number; terminalId?: string };
 export type DeleteSessionRequest = { revision: number };
-export type SessionAction = {
-  action: "link" | "unlink";
-  id: string;
-  url: string;
-  linkRevision: number;
-};
+export type LinkSessionPullRequest = { url: string; linkRevision: number };
+export type UnlinkSessionPullRequest = { linkRevision: number };
 export interface DirectoryChoice {
   directory: string;
   path: string;

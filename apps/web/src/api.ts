@@ -1,3 +1,4 @@
+import { pullUrl } from "@workbench/protocol";
 import { ecq } from "@seiyab/ecq";
 import { mutationOptions } from "@tanstack/preact-query";
 import type {
@@ -6,7 +7,8 @@ import type {
   PullObservations,
   ServiceListener,
   Layout,
-  SessionAction,
+  LinkSessionPullRequest,
+  UnlinkSessionPullRequest,
   CreateSessionRequest,
   SelectSessionRequest,
   DeleteSessionRequest,
@@ -169,8 +171,24 @@ export const deleteSessionMutationOptions = workspaceMutation(
   ({ id, ...body }: DeleteSessionRequest & { id: string }) =>
     sendWorkspaceRequest("/api/sessions/" + id, "DELETE", body),
 );
-export const sessionMutationOptions = workspaceMutation((body: SessionAction) =>
-  sendWorkspaceRequest("/api/sessions", "POST", body),
+export const linkSessionPullMutationOptions = workspaceMutation(
+  ({ id, ...body }: LinkSessionPullRequest & { id: string }) =>
+    sendWorkspaceRequest("/api/sessions/" + id + "/pulls", "POST", body),
+);
+export const unlinkSessionPullMutationOptions = workspaceMutation(
+  ({
+    id,
+    url,
+    ...body
+  }: UnlinkSessionPullRequest & { id: string; url: string }) => {
+    const item = pullUrl(url);
+    if (!item) throw new Error("Invalid pull request URL");
+    return sendWorkspaceRequest(
+      `/api/sessions/${id}/pulls/${item.repo}/${item.number}`,
+      "DELETE",
+      body,
+    );
+  },
 );
 
 export const directoryQuery = ecq.query(

@@ -574,9 +574,13 @@ test("PR submission links only the originating tmux session, including existing 
       cwd: f.dir,
     });
     const terminal = await attach(f);
-    async function api(path: string, body?: unknown) {
+    async function api(
+      path: string,
+      body?: unknown,
+      method = body ? "POST" : "GET",
+    ) {
       const response = await fetch(f.origin + "/api/" + path, {
-        method: body ? "POST" : "GET",
+        method,
         headers: {
           Cookie: f.cookie,
           Origin: f.origin,
@@ -623,12 +627,11 @@ test("PR submission links only the originating tmux session, including existing 
     assert.deepEqual(Object.keys(poll).sort(), ["linkVersion", "observations"]);
     assert.equal(poll.linkVersion, linkVersion(found.sessions));
     assert.notEqual(poll.linkVersion, linkVersion(other.sessions));
-    await api("sessions", {
-      action: "unlink",
-      id: "default",
-      url: url + 42,
-      linkRevision: 2,
-    });
+    await api(
+      "sessions/default/pulls/demo/repo/42",
+      { linkRevision: 2 },
+      "DELETE",
+    );
     assert.deepEqual((await submit()).sessions[0].pulls, [url + 41]);
     assert.notEqual(
       (await api("resources/pulls")).linkVersion,

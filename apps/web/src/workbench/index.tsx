@@ -9,7 +9,7 @@ import {
   deleteTerminalMutationOptions,
   saveLayoutMutationOptions,
   workspaceQuery,
-  sessionMutationOptions,
+  unlinkSessionPullMutationOptions,
   createSessionMutationOptions,
   selectSessionMutationOptions,
   deleteSessionMutationOptions,
@@ -116,7 +116,7 @@ function LoadedWorkbench({
   const createSession = useMutation(createSessionMutationOptions);
   const selectSession = useMutation(selectSessionMutationOptions);
   const deleteSession = useMutation(deleteSessionMutationOptions);
-  const mutateSession = useMutation(sessionMutationOptions);
+  const unlinkPull = useMutation(unlinkSessionPullMutationOptions);
   const deleteTerminal = useMutation(deleteTerminalMutationOptions);
   useEffect(() => {
     alive.current = true;
@@ -530,8 +530,8 @@ function LoadedWorkbench({
         <Resources
           observations={observations}
           session={session}
-          act={(action) =>
-            sessionAction(() => mutateSession.mutateAsync(action))
+          onUnlink={(input) =>
+            sessionAction(() => unlinkPull.mutateAsync(input))
           }
           notice={notice}
           sessionId={initialState.selectedSessionId}

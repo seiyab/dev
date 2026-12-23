@@ -131,16 +131,22 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       process.env.BOX_CAPABILITY_FILE = join(dir, "capability");
       writeFileSync(process.env.BOX_CAPABILITY_FILE, "a".repeat(64));
       const url = "https://github.com/demo/repo/pull/42";
-      const link = (action: string, linkRevision: number, input = url) =>
-        api("sessions", "POST", {
-          action,
-          id: "default",
-          url: input,
-          linkRevision,
-          revision: state.revision,
-        });
-      assert.equal((await link("link", 0, url + "/files")).status, 400);
-      state = await (await link("link", 0, url.replace("demo", "Demo"))).json();
+      const path = "sessions/default/pulls";
+      const link = (linkRevision: number, input = url) =>
+        api(path, "POST", { url: input, linkRevision });
+      const unlink = (linkRevision: number) =>
+        api(path + "/demo/repo/42", "DELETE", { linkRevision });
+      assert.equal(
+        (await api(path + "/demo/repo/0", "DELETE", { linkRevision: 0 }))
+          .status,
+        400,
+      );
+      assert.equal(
+        (await api(path, "POST", { url, revision: state.revision })).status,
+        400,
+      );
+      assert.equal((await link(0, url + "/files")).status, 400);
+      state = await (await link(0, url.replace("demo", "Demo"))).json();
       assert.deepEqual(workspaceStore(dir, root).get().sessions[0].pulls, [
         url,
       ]);
@@ -149,13 +155,12 @@ test("session APIs validate directories, ownership, revisions, and durable selec
           .title,
         "Fix",
       );
-      assert.equal((await link("unlink", 0)).status, 409);
-      assert.equal(
-        (await (await link("link", 1)).json()).revision,
-        state.revision,
-      );
-      state = await (await link("unlink", 1)).json();
+      assert.equal((await unlink(0)).status, 409);
+      assert.equal((await (await link(1)).json()).revision, state.revision);
+      state = await (await unlink(1)).json();
       assert.deepEqual(state.sessions[0].pulls, []);
+      assert.equal(state.sessions[0].linkRevision, 2);
+      assert.deepEqual(await (await unlink(2)).json(), state);
     } finally {
       broker.close();
       process.env = env;
