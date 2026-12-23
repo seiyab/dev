@@ -1,3 +1,5 @@
+import { registerWorkspaceDirectories } from "#src/api/routes/workspace/directories.js";
+import { registerSessionBranches } from "#src/api/routes/sessions/branches.js";
 import { startLinkServer } from "#src/api/state/links.js";
 import { createForwards } from "#src/api/state/forwards.js";
 import { pullCache } from "#src/api/state/pulls.js";
@@ -78,10 +80,8 @@ export function startBridge(config: BridgeConfig): Bridge {
     { mode: 0o600 },
   );
   const authState = createAuthState(accessKey);
-  const workspace = workspaceStore(
-    config.stateDir,
-    realpathSync(config.workspaceDir),
-  );
+  const workspaceRoot = realpathSync(config.workspaceDir);
+  const workspace = workspaceStore(config.stateDir, workspaceRoot);
   const terminalState = createTerminalState();
   const tmux = createTmux(config.tmuxSocket);
   const agents = monitorAgents(tmux.socket, () => workspace.get().terminals);
@@ -142,12 +142,14 @@ export function startBridge(config: BridgeConfig): Bridge {
   registerResources(app, forwards);
   registerPulls(app, workspace, pulls);
   registerForwards(app, forwards);
+  registerWorkspaceDirectories(app, workspace, workspaceRoot);
+  registerSessionBranches(app, workspace, workspaceRoot);
   registerUpdateSessions(app, {
     pulls,
     workspace,
     terminalState,
     tmux,
-    workspaceDir: config.workspaceDir,
+    root: workspaceRoot,
   });
   registerUpdateLayout(app, { workspace, terminalState });
   registerCreateTerminal(app, { workspace, terminalState });

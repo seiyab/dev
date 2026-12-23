@@ -2,8 +2,7 @@ import { updateLinks } from "#src/api/state/links.js";
 import type { PullCache } from "#src/api/state/pulls.js";
 import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
-import { realpathSync } from "node:fs";
-import { canonical, choices, branches } from "./directories.js";
+import { canonical } from "#src/api/state/directories.js";
 import { bodyLimit } from "hono/body-limit";
 import {
   MAX_TERMINALS,
@@ -23,28 +22,15 @@ export function registerUpdateSessions(
     workspace,
     terminalState,
     tmux,
-    workspaceDir,
+    root,
   }: {
     pulls: PullCache;
     workspace: WorkspaceStore;
     terminalState: TerminalState;
     tmux: Tmux;
-    workspaceDir: string;
+    root: string;
   },
 ) {
-  const root = realpathSync(workspaceDir);
-  app.get("/api/sessions/directories", async (c) =>
-    c.json(await choices(root, workspace.get(), c.req.query("q") ?? "")),
-  );
-  app.get("/api/sessions/branches", async (c) => {
-    const id = c.req.query("id");
-    const paths = workspace
-      .get()
-      .sessions.filter((s) => !id || s.id === id)
-      .map((s) => canonical(root, s.directory))
-      .filter((path): path is string => !!path);
-    return c.json(await branches(paths));
-  });
   app.post("/api/sessions", bodyLimit({ maxSize: 4096 }), async (c) => {
     let body;
     try {

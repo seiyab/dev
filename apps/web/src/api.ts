@@ -148,7 +148,7 @@ export const sessionMutationOptions = mutationOptions({
 export const directoryQuery = ecq.query(
   (path: string) =>
     request<DirectoryChoice[]>(
-      "/api/sessions/directories?q=" + encodeURIComponent(path),
+      "/api/workspace/directories?q=" + encodeURIComponent(path),
     ),
   { key: "directories" },
 );

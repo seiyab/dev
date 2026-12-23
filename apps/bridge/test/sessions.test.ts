@@ -211,10 +211,10 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(state.sessions.length, 2);
     assert.equal(state.terminals.length, 2);
     assert.deepEqual(
-      await (await api("sessions/directories?q=escape/")).json(),
+      await (await api("workspace/directories?q=escape/")).json(),
       [],
     );
-    assert.deepEqual(await (await api("sessions/directories?q=proj")).json(), [
+    assert.deepEqual(await (await api("workspace/directories?q=proj")).json(), [
       {
         directory: join(root, "project"),
         path: "project",
@@ -301,7 +301,7 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.deepEqual(workspaceStore(dir, root).get().recentDirectories, [
       join(root, "project"),
     ]);
-    const recent = await (await api("sessions/directories")).json();
+    const recent = await (await api("workspace/directories")).json();
     assert.equal(recent[0].recent, true);
     assert.equal(recent[0].open, false);
     assert.equal(recent[0].path, "project");
