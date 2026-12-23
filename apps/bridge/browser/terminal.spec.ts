@@ -74,6 +74,24 @@ async function saved(page: Page) {
   );
 }
 
+test("Escape and Ctrl-[ dismiss workbench dialogs and restore terminal focus", async ({
+  page,
+}) => {
+  const terminal = page.locator("[data-active='true'] textarea");
+  for (const shortcut of ["?", "d", "i"]) {
+    for (const key of ["Control+[", "Escape"]) {
+      await prefix(page, shortcut);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      if (shortcut !== "i")
+        await expect(dialog.getByRole("textbox")).toBeFocused();
+      await page.keyboard.press(key);
+      await expect(dialog).toHaveCount(0);
+      await expect(terminal).toBeFocused();
+    }
+  }
+});
+
 test("compact status bar keeps terminal geometry stable across command modes", async ({
   page,
 }) => {

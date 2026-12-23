@@ -1,3 +1,4 @@
+import { Dialog, isEscape } from "./dialog.js";
 import { DirectoryPicker, SessionLabel, basename } from "./directory-picker.js";
 import { ResourceBadge, StatusIcon } from "./resource-badge.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
@@ -33,7 +34,6 @@ export function SessionDialog({
   notice: string;
   observations: PullStatusQuery;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const create = useRef<HTMLButtonElement>(null);
@@ -52,14 +52,7 @@ export function SessionDialog({
   });
   const agents = agentQuery.isError ? [] : (agentQuery.data ?? []);
   useLayoutEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  useLayoutEffect(() => {
-    if (view === "sessions") {
-      focusSession();
-      return;
-    }
-    dialog.current?.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    if (view === "sessions") focusSession();
   }, [view]);
   function focusSession() {
     const current = list.current?.querySelector<HTMLButtonElement>(
@@ -78,36 +71,15 @@ export function SessionDialog({
     setView("delete");
   }
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.defaultPrevented) return;
-    const controlBracket =
-      event.key === "[" &&
-      event.ctrlKey &&
-      !event.altKey &&
-      !event.metaKey &&
-      !event.shiftKey;
-    if (controlBracket && !event.isComposing) {
+    if (view !== "sessions" || busy) return;
+    if (event.target === filter.current && isEscape(event)) {
       event.preventDefault();
-      if (busy) return;
-      if (event.target === filter.current) focusSession();
-      else close();
+      focusSession();
       return;
     }
-
-    if (
-      view !== "sessions" ||
-      busy ||
-      event.isComposing ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.metaKey
-    )
-      return;
-
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target === filter.current) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        focusSession();
-      } else if (event.key === "Enter") {
+      if (event.key === "Enter") {
         event.preventDefault();
         list.current
           ?.querySelector<HTMLButtonElement>(`.${styles.select}`)
@@ -164,15 +136,13 @@ export function SessionDialog({
     }
   }
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
       class={styles.dialog}
       aria-labelledby="session-title"
       onKeyDown={handleKeyDown}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
+      view={view}
+      dismissible={!busy}
+      close={close}
     >
       <div class={styles.heading}>
         <h2 id="session-title">
@@ -328,10 +298,9 @@ export function SessionDialog({
       ) : (
         <DirectoryPicker
           busy={busy}
-          close={close}
           choose={(directory) => void submit({ action: "create", directory })}
         />
       )}
-    </dialog>
+    </Dialog>
   );
 }
