@@ -2,8 +2,8 @@ import { updateLinks } from "../../state/links.js";
 import type { PullCache } from "../../state/pulls.js";
 import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
-import { realpathSync, statSync } from "node:fs";
-import { resolve, relative, isAbsolute } from "node:path";
+import { realpathSync } from "node:fs";
+import { canonical, choices, branches } from "./directories.js";
 import { bodyLimit } from "hono/body-limit";
 import {
   MAX_TERMINALS,
@@ -32,6 +32,19 @@ export function registerUpdateSessions(
     workspaceDir: string;
   },
 ) {
+  const root = realpathSync(workspaceDir);
+  app.get("/api/sessions/directories", async (c) =>
+    c.json(await choices(root, workspace.get(), c.req.query("q") ?? "")),
+  );
+  app.get("/api/sessions/branches", async (c) => {
+    const id = c.req.query("id");
+    const paths = workspace
+      .get()
+      .sessions.filter((s) => !id || s.id === id)
+      .map((s) => canonical(root, s.directory))
+      .filter((path): path is string => !!path);
+    return c.json(await branches(paths));
+  });
   app.post("/api/sessions", bodyLimit({ maxSize: 4096 }), async (c) => {
     let body;
     try {
@@ -53,39 +66,44 @@ export function registerUpdateSessions(
         409,
       );
     const empty = { root: null, activeId: null, zoomedId: null };
+    const remember = (directory: string) =>
+      [
+        directory,
+        ...(state.recentDirectories ?? []).filter((path) => path !== directory),
+      ].slice(0, 10);
     if (body.action === "create") {
+      if (
+        body.name !== undefined &&
+        (typeof body.name !== "string" ||
+          !body.name.trim() ||
+          body.name.trim().length > 80)
+      )
+        return c.text("Invalid session name", 400);
+      const directory =
+        typeof body.directory === "string" &&
+        body.directory &&
+        canonical(root, body.directory);
+      if (!directory)
+        return c.text("Choose an existing directory within the workspace", 400);
+      const existing = state.sessions.find(
+        (s) =>
+          s.directory === directory ||
+          canonical(root, s.directory) === directory,
+      );
+      if (existing)
+        return c.json(
+          workspace.update({
+            ...state,
+            selectedSessionId: existing.id,
+            layout: existing.layout,
+            recentDirectories: remember(directory),
+          }),
+        );
       if (
         state.sessions.length >= 64 ||
         state.terminals.length >= MAX_TERMINALS
       )
         return c.text("Session or terminal limit reached", 409);
-      if (
-        typeof body.name !== "string" ||
-        !body.name.trim() ||
-        body.name.trim().length > 80 ||
-        typeof body.directory !== "string" ||
-        !body.directory ||
-        body.directory.length > 4096
-      )
-        return c.text(
-          "A name and existing workspace directory are required",
-          400,
-        );
-      let directory: string;
-      try {
-        const root = realpathSync(workspaceDir);
-        directory = realpathSync(resolve(root, body.directory));
-        const path = relative(root, directory);
-        if (
-          path === ".." ||
-          path.startsWith("../") ||
-          isAbsolute(path) ||
-          !statSync(directory).isDirectory()
-        )
-          throw new Error();
-      } catch {
-        return c.text("Choose an existing directory within the workspace", 400);
-      }
       const id = randomBytes(16).toString("hex");
       const terminal = {
         id: randomBytes(16).toString("hex"),
@@ -102,13 +120,14 @@ export function registerUpdateSessions(
         workspace.update({
           ...state,
           selectedSessionId: id,
+          recentDirectories: remember(directory),
           layout,
           terminals: [...state.terminals, terminal],
           sessions: [
             ...state.sessions,
             {
               id,
-              name: body.name.trim(),
+              name: body.name?.trim(),
               directory,
               pulls: [],
               linkRevision: 0,
@@ -194,6 +213,7 @@ export function registerUpdateSessions(
         workspace.update({
           ...state,
           selectedSessionId: session.id,
+          recentDirectories: remember(session.directory),
           layout,
         }),
       );
@@ -248,6 +268,7 @@ export function registerUpdateSessions(
       workspace.update({
         ...current,
         sessions: remaining,
+        recentDirectories: remember(session.directory),
         terminals: current.terminals.filter((t) => t.sessionId !== session.id),
         selectedSessionId: selected?.id ?? null,
         layout: selected?.layout ?? empty,

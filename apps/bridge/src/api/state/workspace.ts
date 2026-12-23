@@ -131,6 +131,12 @@ function loadWorkspace(file: string, workspaceDir: string) {
       linkRevision: 0,
     }));
   if (
+    (stored.recentDirectories !== undefined &&
+      (!Array.isArray(stored.recentDirectories) ||
+        stored.recentDirectories.length > 10 ||
+        stored.recentDirectories.some(
+          (path) => typeof path !== "string" || !path.startsWith("/"),
+        ))) ||
     !Array.isArray(stored.sessions) ||
     stored.sessions.length > 64 ||
     new Set(stored.sessions.map((s) => s.id)).size !== stored.sessions.length ||
@@ -148,9 +154,10 @@ function loadWorkspace(file: string, workspaceDir: string) {
             ))) ||
         new Set(s.pulls).size !== s.pulls.length ||
         s.pulls.some((url) => pullUrl(url)?.url !== url) ||
-        typeof s.name !== "string" ||
-        !s.name.trim() ||
-        s.name.length > 80 ||
+        (s.name !== undefined &&
+          (typeof s.name !== "string" ||
+            !s.name.trim() ||
+            s.name.length > 80)) ||
         typeof s.directory !== "string" ||
         !s.directory.startsWith("/") ||
         !parseLayout(

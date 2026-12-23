@@ -29,7 +29,7 @@ is reset when the bridge restarts.
 
 ## Panes and keyboard controls
 
-Each named work session has a working directory, pane layout, and its own terminal
+Each work session has a working directory, pane layout, and its own terminal
 resources. Click a pane to focus it; its green border indicates where ordinary
 keyboard input goes. Splits create new terminals in the session's directory. Each
 terminal has its own shell and tmux session. Splitting, resizing, and zooming preserve existing terminal views
@@ -37,28 +37,29 @@ and processes.
 
 Press **Ctrl-g**, release it, then press a command key:
 
-| Key                   | Action                                           |
-| --------------------- | ------------------------------------------------ |
-| `%`                   | Split left/right                                 |
-| `"`                   | Split top/bottom                                 |
-| `h` / `j` / `k` / `l` | Focus left/down/up/right without wrapping        |
-| `H` / `J` / `K` / `L` | Move a split boundary, entering resize mode      |
-| `[`                   | Open the active pane’s tmux history              |
-| `z`                   | Zoom the active pane or restore the layout       |
-| `x`                   | Close the pane and keep its terminal             |
-| `d`                   | Open the detached-terminal picker                |
-| `i`                   | Inspect session resources                        |
-| `s`                   | Switch or manage work sessions                   |
-| `p` / `?`             | Open the command palette and binding help        |
-| `Ctrl-g`              | Send a literal Ctrl-g to the focused application |
-| `Escape`              | Cancel the pending command or leave resize mode  |
+| Key                   | Action                                                 |
+| --------------------- | ------------------------------------------------------ |
+| `%`                   | Split left/right                                       |
+| `"`                   | Split top/bottom                                       |
+| `h` / `j` / `k` / `l` | Focus left/down/up/right without wrapping              |
+| `H` / `J` / `K` / `L` | Move a split boundary, entering resize mode            |
+| `[`                   | Open the active pane’s tmux history                    |
+| `z`                   | Zoom the active pane or restore the layout             |
+| `x`                   | Close the pane and keep its terminal                   |
+| `d`                   | Open the detached-terminal picker                      |
+| `i`                   | Inspect session resources                              |
+| `n`                   | Create a session or open an existing directory session |
+| `s`                   | Switch or manage work sessions                         |
+| `p` / `?`             | Open the command palette and binding help              |
+| `Ctrl-g`              | Send a literal Ctrl-g to the focused application       |
+| `Escape`              | Cancel the pending command or leave resize mode        |
 
 In resize mode, repeat `h/j/k/l` until Escape. Resize acts on the closest enclosing
 split of the requested orientation, moving its boundary in five-percent steps.
 The prefix prompt shows available bindings; invalid commands are swallowed with
 visible feedback. IME composition and browser/OS shortcuts are left alone in
 normal typing mode. Losing browser focus clears the pending prefix/resize mode.
-The accent border marks the focused pane. Click the session name in the bottom
+The accent border marks the focused pane. Click the session label in the bottom
 status bar to switch sessions, or click **Ctrl-g ? Help** to open the command
 palette.
 
@@ -87,12 +88,21 @@ when workspace metadata is first created.
 
 ## Work sessions
 
-Use **Ctrl-g s** to switch or manage sessions. Use **Create session** in the command
-palette (**Ctrl-g p**) or session picker to supply a name and an existing directory.
-In the picker, press **k** or **j** to move up or down and **Enter** to open the
-focused session. Press **/** to search and **n** to open the create form.
-From search, **Enter** opens the first match. **Escape** or **Ctrl-[** returns to
-the list from search and closes the picker from the list.
+Use **Ctrl-g n** to open the directory picker. You can also choose **Create session**
+in the command palette or press **n** in the session picker (**Ctrl-g s**).
+The directory picker shows recent directories and workspace entries. Use **j/k**
+or the arrow keys to move, **/** to type a path, and **Tab** to complete the
+highlighted directory. **Enter** creates a session or switches to the session
+already using that directory, including when accessed through a symlink.
+The workbench remembers up to ten recent paths across session deletion.
+
+In the session picker, use **j/k** to move and **Enter** to switch. Press **/**
+to search names, full paths, branches and pull requests. **Escape** or **Ctrl-[**
+returns from typing to navigation and closes the picker from navigation.
+Session labels show the directory basename and current Git branch (or short
+commit ID for detached HEAD). Existing names appear before the directory.
+Git information follows the configured directory, independent of shell navigation.
+
 Relative directories resolve from the configured workspace root (`/home/node/workspace`
 in Compose); absolute directories must also be inside that root. The workbench
 does not create directories or Git worktrees. New terminals start in this directory;
@@ -116,7 +126,7 @@ picker shows all linked PRs and supports searching by repository, number or titl
 Open a PR in a new tab or **Unlink** it in the inspector. Unlinking only removes
 the reference from this session. Each session can save up to 32 PRs.
 
-In the session picker, press `r` to rename the focused session or `d` to open
+In the session picker, press `d` to open
 the delete confirmation. Deleting a session terminates all its terminals
 (including detached ones) and removes its metadata. Project files stay intact.
 Deleting the selected session switches to another session or shows the empty
@@ -342,7 +352,7 @@ authentication, upgrade rejection, independent terminals, layout validation and
 revision conflicts, bridge restart, explicit recreation, resize, reconnect, and
 high-output flow control. Browser tests use the production frontend and verify
 keyboard splits, focus, resizing, zoom, prefix passthrough, reload persistence,
-detached terminals, directory sessions, rename/delete, and an unsaved nvim buffer. Browser tests require nvim.
+detached terminals, directory sessions, deletion, and an unsaved nvim buffer. Browser tests require nvim.
 
 Multiple tabs, worktree integration, mouse-drag resizing, configurable bindings,
 controller takeover, PWA installation, and scoped GitHub publishing are later

@@ -44,7 +44,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.session strong {
+.session > strong {
   font-size: 10px;
   color: var(--accent);
   margin-right: 6px;

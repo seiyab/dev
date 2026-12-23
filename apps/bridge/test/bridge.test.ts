@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { execFileSync } from "node:child_process";
-import { writeFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -581,10 +587,11 @@ test("PR submission links only the originating tmux session, including existing 
       assert.ok(response.ok, path + " returned " + response.status);
       return response.json();
     }
+    mkdirSync(join(f.dir, "other"));
     const other = await api("sessions", {
       action: "create",
       name: "Other",
-      directory: ".",
+      directory: "other",
       revision: 0,
     });
     await (await attach(f, true, other.layout.activeId)).detach();
