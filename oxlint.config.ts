@@ -23,7 +23,10 @@ export default defineConfig({
       rules: {
         ...queryPlugin.configs.recommended.rules,
         "workbench/prefer-mutation-context-client": "warn",
-        "ecq/filter-keys": ["error", { queryModules: ["./api.js"] }],
+        "ecq/filter-keys": [
+          "error",
+          { queryModules: ["./api.js", "../api.js"] },
+        ],
         ...Object.fromEntries(
           Object.entries(preset.rules)
             .filter(([name]) => name.includes("/"))
