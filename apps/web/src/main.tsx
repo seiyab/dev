@@ -13,7 +13,7 @@ import {
   AuthenticationError,
   loginMutationOptions,
   authSessionQuery,
-  workspaceQuery,
+  queries,
 } from "./api.js";
 import { Workbench } from "#src/workbench/index.js";
 import styles from "./main.module.css";
@@ -102,7 +102,7 @@ render(
 );
 
 function onAuthRequired() {
-  queryClient.removeQueries({ queryKey: ecq.keyOf(workspaceQuery) });
+  queryClient.removeQueries({ queryKey: ecq.keyOf(queries.workspace.get) });
   queryClient.setQueryData(authSessionQuery().queryKey, false);
 }
 

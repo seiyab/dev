@@ -1,13 +1,11 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import type { WorkspaceStore } from "#src/api/state/workspace.js";
 
-export function registerGetWorkspace(
-  app: Hono,
-  {
-    workspace,
-  }: {
-    workspace: Pick<WorkspaceStore, "get">;
-  },
-) {
-  app.get("/api/workspace", (c) => c.json(workspace.get()));
+export function getWorkspaceRoute({
+  workspace,
+}: {
+  workspace: Pick<WorkspaceStore, "get">;
+}) {
+  const app = new Hono();
+  return app.get("/api/workspace", (c) => c.json(workspace.get()));
 }

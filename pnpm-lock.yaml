@@ -77,8 +77,8 @@ importers:
   apps/web:
     dependencies:
       '@seiyab/ecq':
-        specifier: 0.1.4
-        version: 0.1.4
+        specifier: 0.2.0
+        version: 0.2.0
       '@tanstack/preact-query':
         specifier: 5.108.0
         version: 5.108.0(preact@11.2.0)
@@ -91,6 +91,9 @@ importers:
       '@xterm/xterm':
         specifier: 6.0.0
         version: 6.0.0
+      hono:
+        specifier: 4.13.18
+        version: 4.13.18
       lucide-preact:
         specifier: 1.94.0
         version: 1.94.0(preact@11.2.0)
@@ -906,8 +909,8 @@ packages:
       rollup:
         optional: true
 
-  '@seiyab/ecq@0.1.4':
-    resolution: {integrity: sha512-+Mewes8CDRovVOrPzLJvqrfflkEYLWh2jZ/RE7eSbahKtDZyWorclWRz4aSY673Q8UnXnjCnx/i7vJwiisGyRw==}
+  '@seiyab/ecq@0.2.0':
+    resolution: {integrity: sha512-v35J+hoULSHxvpz0dsBf5LByVZfE/XWhvPhjlzWmimY4Gegf7Es7Wm5PZX6AI89GJ6EjvC8MvP8vp7t/xKnyFQ==}
 
   '@tanstack/eslint-plugin-query@5.108.1':
     resolution: {integrity: sha512-OzaAk7XF08PntuHI85FdUhVMa+Cot3uTfkqsk/a5lAz/9i/pNKn1mnrI8PCEkSWfQzO6l1Qy40UFrCCGofEqhg==}
@@ -2812,7 +2815,7 @@ snapshots:
       estree-walker: 2.0.2
       picomatch: 4.0.7
 
-  '@seiyab/ecq@0.1.4': {}
+  '@seiyab/ecq@0.2.0': {}
 
   '@tanstack/eslint-plugin-query@5.108.1(eslint@9.39.5)(typescript@6.0.3)':
     dependencies:

@@ -1,4 +1,5 @@
-import type { Hono } from "hono";
+import { validator } from "hono/validator";
+import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   rememberDirectory,
@@ -28,7 +29,6 @@ function focusTerminal(
     };
   }
   // Try the active pane first, then other panes if its split is too deep.
-
   for (const target of new Set([layout.activeId, ...leaves])) {
     const reopened = parseLayout(
       {
@@ -42,18 +42,31 @@ function focusTerminal(
   }
 }
 
-export function registerSelectSession(
-  app: Hono,
-  {
-    workspace,
-    terminalState,
-  }: { workspace: WorkspaceStore; terminalState: TerminalState },
-) {
-  app.post(
+export function selectSessionRoute({
+  workspace,
+  terminalState,
+}: {
+  workspace: WorkspaceStore;
+  terminalState: TerminalState;
+}) {
+  const app = new Hono();
+  return app.post(
     "/api/sessions/:id/select",
     bodyLimit({ maxSize: 4096 }),
+    validator("json", (body: Record<string, unknown>, c) => {
+      if (!body || typeof body.revision !== "number" || "action" in body)
+        return c.text("Invalid request", 400);
+      if (body.terminalId !== undefined && typeof body.terminalId !== "string")
+        return c.text("Agent terminal is unavailable", 409);
+      return {
+        revision: body.revision,
+        ...(body.terminalId !== undefined
+          ? { terminalId: body.terminalId }
+          : {}),
+      };
+    }),
     async (c) => {
-      const body = await c.req.json().catch(() => null);
+      const body = c.req.valid("json");
       const state = sessionRequest(c, body, workspace, terminalState);
       if (state instanceof Response) return state;
       const session = state.sessions.find((s) => s.id === c.req.param("id"));

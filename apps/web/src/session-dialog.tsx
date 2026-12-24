@@ -5,7 +5,7 @@ import { pullResources, type PullStatusQuery } from "./pulls.js";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
 import { MAX_PANES, paneIds, type WorkSession } from "@workbench/protocol";
-import { agentsQuery } from "./api.js";
+import { queries } from "./api.js";
 import styles from "./session-dialog.module.css";
 
 export type SessionDialogInitialView = "sessions" | "create-session";
@@ -23,7 +23,7 @@ export function SessionDialog({
   observations,
 }: {
   initialView: SessionDialogInitialView;
-  branches: Record<string, string>;
+  branches: Record<string, string | undefined>;
   sessions: WorkSession[];
   selectedId: string | null;
   close: () => void;
@@ -44,7 +44,7 @@ export function SessionDialog({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const agentQuery = useQuery({
-    ...agentsQuery(),
+    ...queries.agents.get(),
     enabled: view === "sessions",
     refetchInterval: view === "sessions" ? 2000 : false,
     gcTime: 0,

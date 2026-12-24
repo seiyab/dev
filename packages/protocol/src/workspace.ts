@@ -48,12 +48,6 @@ export interface AgentStatus {
   state: "working" | "needs-input";
   since: number;
 }
-export type CreateSessionRequest = {
-  revision: number;
-  directory: string;
-  name?: string;
-};
-export type SelectSessionRequest = { revision: number; terminalId?: string };
 export type DeleteSessionRequest = { revision: number };
 export type LinkSessionPullRequest = { url: string; linkRevision: number };
 export type UnlinkSessionPullRequest = { linkRevision: number };

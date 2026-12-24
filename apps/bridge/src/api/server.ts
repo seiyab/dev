@@ -1,14 +1,9 @@
+import { createRpcRoutes } from "./rpc.js";
 import { registerSessionPulls } from "#src/api/routes/sessions/$id/pulls/index.js";
 import { registerDeleteSession } from "#src/api/routes/sessions/$id.js";
-import { registerSelectSession } from "#src/api/routes/sessions/$id.select.js";
-import { registerWorkspaceDirectories } from "#src/api/routes/workspace/directories.js";
-import { registerSessionBranches } from "#src/api/routes/sessions/branches.js";
 import { startLinkServer } from "#src/api/state/links.js";
 import { createForwards } from "#src/api/state/forwards.js";
 import { pullCache } from "#src/api/state/pulls.js";
-import { registerAgents } from "#src/api/routes/agents/index.js";
-import { registerResources } from "#src/api/routes/resources/index.js";
-import { registerPulls } from "#src/api/routes/resources/pulls.js";
 import { registerForwards } from "#src/api/routes/sessions/$id/forwards/index.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
@@ -27,8 +22,6 @@ import { createTerminalState } from "#src/api/state/terminals.js";
 import { createTmux } from "./tmux.js";
 import { registerLogin } from "#src/api/routes/auth/login.js";
 import { registerAuthSession } from "#src/api/routes/auth/session.js";
-import { registerGetWorkspace } from "#src/api/routes/workspace/index.js";
-import { registerCreateSession } from "#src/api/routes/sessions/index.js";
 import { registerUpdateLayout } from "#src/api/routes/layout/index.js";
 import { registerCreateTerminal } from "#src/api/routes/terminals/index.js";
 import { registerTerminal } from "#src/api/routes/terminals/$id.js";
@@ -140,20 +133,19 @@ export function startBridge(config: BridgeConfig): Bridge {
     secureCookie: allowed.protocol === "https:",
   });
   registerAuthSession(app);
-  registerGetWorkspace(app, { workspace });
-  registerAgents(app, agents);
-  registerResources(app, forwards);
-  registerPulls(app, workspace, pulls);
+  app.route(
+    "/",
+    createRpcRoutes({
+      workspace,
+      workspaceRoot,
+      terminalState,
+      agents,
+      forwards,
+      pulls,
+    }),
+  );
   registerForwards(app, forwards);
-  registerWorkspaceDirectories(app, workspace, workspaceRoot);
-  registerSessionBranches(app, workspace, workspaceRoot);
   registerSessionPulls(app, { workspace, terminalState, pulls });
-  registerCreateSession(app, {
-    workspace,
-    terminalState,
-    root: workspaceRoot,
-  });
-  registerSelectSession(app, { workspace, terminalState });
   registerDeleteSession(app, { workspace, terminalState, tmux });
   registerUpdateLayout(app, { workspace, terminalState });
   registerCreateTerminal(app, { workspace, terminalState });

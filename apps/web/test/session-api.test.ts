@@ -7,7 +7,7 @@ import {
   selectSessionMutationOptions,
   linkSessionPullMutationOptions,
   unlinkSessionPullMutationOptions,
-  workspaceQuery,
+  queries,
 } from "#src/api.js";
 
 test("session mutations send scoped requests and cache the workspace response", async (t) => {
@@ -46,7 +46,7 @@ test("session mutations send scoped requests and cache the workspace response", 
     ["DELETE", "/api/sessions/project/pulls/demo/repo/42", { linkRevision: 1 }],
     ["DELETE", "/api/sessions/project", { revision: 2 }],
   ]);
-  assert.deepEqual(client.getQueryData(workspaceQuery().queryKey), {
+  assert.deepEqual(client.getQueryData(queries.workspace.get().queryKey), {
     revision: 5,
   });
 });

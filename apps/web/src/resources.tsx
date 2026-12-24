@@ -11,7 +11,7 @@ import type {
   UnlinkSessionPullRequest,
   WorkSession,
 } from "@workbench/protocol";
-import { request, resourcesQuery } from "./api.js";
+import { request, queries } from "./api.js";
 import styles from "./resources.module.css";
 
 export function Resources({
@@ -55,7 +55,7 @@ export function Resources({
   }
   const queryClient = useQueryClient();
   const query = useQuery({
-    ...resourcesQuery(),
+    ...queries.resources.get(),
     refetchInterval: 3000,
     enabled: !!sessionId,
     gcTime: 0,
@@ -121,7 +121,7 @@ export function Resources({
         else setMessage("Forward ready. Use the Open link.");
       }
       await queryClient.invalidateQueries({
-        queryKey: ecq.keyOf(resourcesQuery),
+        queryKey: ecq.keyOf(queries.resources.get),
       });
     } catch (error) {
       tab?.close();

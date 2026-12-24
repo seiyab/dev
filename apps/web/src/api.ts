@@ -1,59 +1,39 @@
+import { client, AuthenticationError, checkedFetch } from "./client.js";
+export { AuthenticationError } from "./client.js";
 import { pullUrl } from "@workbench/protocol";
 import { ecq } from "@seiyab/ecq";
 import { mutationOptions } from "@tanstack/preact-query";
 import type {
-  AgentStatus,
-  DirectoryChoice,
-  PullObservations,
-  ServiceListener,
   Layout,
   LinkSessionPullRequest,
   UnlinkSessionPullRequest,
-  CreateSessionRequest,
-  SelectSessionRequest,
   DeleteSessionRequest,
   TerminalResource,
   WorkspaceState,
 } from "@workbench/protocol";
 
-export class AuthenticationError extends Error {
-  constructor() {
-    super("Authentication expired");
-  }
-}
-
 export async function request<T>(
   path: string,
   options?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(path, options);
-  if (response.status === 401) throw new AuthenticationError();
-  if (!response.ok) throw new Error(await response.text());
+  const response = await checkedFetch(path, options);
   return response.json() as Promise<T>;
 }
 
-export const workspaceQuery = ecq.query(
-  () => request<WorkspaceState>("/api/workspace"),
-  { key: "workspace" },
-);
-
-export const resourcesQuery = ecq.query(
-  () => request<{ listeners: ServiceListener[] }>("/api/resources"),
-  { key: "resources" },
-);
-
-export const pullsQuery = ecq.query(
-  () =>
-    request<{
-      observations: PullObservations;
-      linkVersion: string;
-    }>("/api/resources/pulls"),
-  { key: "pulls" },
-);
-
-export const agentsQuery = ecq.query(
-  () => request<AgentStatus[]>("/api/agents"),
-  { key: "agents" },
+export const queries = ecq.client(
+  {
+    workspace: {
+      get: client.workspace.$get,
+      directories: client.workspace.directories.$get,
+    },
+    sessions: { branches: client.sessions.branches.$get },
+    agents: { get: client.agents.$get },
+    resources: {
+      get: client.resources.$get,
+      pulls: client.resources.pulls.$get,
+    },
+  },
+  { key: "workbench" },
 );
 
 export const authSessionQuery = ecq.query(
@@ -115,11 +95,13 @@ export const createTerminalMutationOptions = mutationOptions({
     }),
   onSuccess: (terminal, _variables, _onMutateResult, { client }) => {
     // Keep confirmed resources available even if the subsequent refresh fails.
-    client.setQueryData<WorkspaceState>(workspaceQuery().queryKey, (state) =>
-      state ? { ...state, terminals: [...state.terminals, terminal] } : state,
+    client.setQueryData<WorkspaceState>(
+      queries.workspace.get().queryKey,
+      (state) =>
+        state ? { ...state, terminals: [...state.terminals, terminal] } : state,
     );
     return client.invalidateQueries({
-      queryKey: ecq.keyOf(workspaceQuery),
+      queryKey: ecq.keyOf(queries.workspace.get),
     });
   },
 });
@@ -128,11 +110,12 @@ export const deleteTerminalMutationOptions = mutationOptions({
   mutationFn: (id: string) =>
     request<WorkspaceState>(`/api/terminals/${id}`, { method: "DELETE" }),
   onSuccess: (result, _variables, _onMutateResult, { client }) => {
-    client.setQueryData<WorkspaceState>(workspaceQuery().queryKey, (state) =>
-      state ? { ...state, terminals: result.terminals } : state,
+    client.setQueryData<WorkspaceState>(
+      queries.workspace.get().queryKey,
+      (state) => (state ? { ...state, terminals: result.terminals } : state),
     );
     return client.invalidateQueries({
-      queryKey: ecq.keyOf(workspaceQuery),
+      queryKey: ecq.keyOf(queries.workspace.get),
     });
   },
 });
@@ -143,8 +126,10 @@ function workspaceMutation<T>(
   return mutationOptions({
     mutationFn,
     onSuccess: async (state, _variables, _onMutateResult, { client }) => {
-      await client.cancelQueries({ queryKey: ecq.keyOf(workspaceQuery) });
-      client.setQueryData(workspaceQuery().queryKey, state);
+      await client.cancelQueries({
+        queryKey: ecq.keyOf(queries.workspace.get),
+      });
+      client.setQueryData(queries.workspace.get().queryKey, state);
     },
   });
 }
@@ -159,13 +144,17 @@ function sendWorkspaceRequest(
     body: JSON.stringify(body),
   });
 }
+type CreateSessionRequest = Parameters<typeof client.sessions.$post>[0]["json"];
+type SelectSessionRequest = Parameters<
+  (typeof client.sessions)[":id"]["select"]["$post"]
+>[0]["json"];
+
 export const createSessionMutationOptions = workspaceMutation(
-  (body: CreateSessionRequest) =>
-    sendWorkspaceRequest("/api/sessions", "POST", body),
+  (body: CreateSessionRequest) => client.sessions.$post({ json: body }),
 );
 export const selectSessionMutationOptions = workspaceMutation(
   ({ id, ...body }: SelectSessionRequest & { id: string }) =>
-    sendWorkspaceRequest("/api/sessions/" + id + "/select", "POST", body),
+    client.sessions[":id"].select.$post({ param: { id }, json: body }),
 );
 export const deleteSessionMutationOptions = workspaceMutation(
   ({ id, ...body }: DeleteSessionRequest & { id: string }) =>
@@ -189,19 +178,4 @@ export const unlinkSessionPullMutationOptions = workspaceMutation(
       body,
     );
   },
-);
-
-export const directoryQuery = ecq.query(
-  (path: string) =>
-    request<DirectoryChoice[]>(
-      "/api/workspace/directories?q=" + encodeURIComponent(path),
-    ),
-  { key: "directories" },
-);
-export const branchesQuery = ecq.query(
-  (id: string) =>
-    request<Record<string, string>>(
-      "/api/sessions/branches?id=" + encodeURIComponent(id),
-    ),
-  { key: "branches" },
 );

@@ -4,11 +4,10 @@ import { Resources } from "#src/resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
-  branchesQuery,
+  queries,
   createTerminalMutationOptions,
   deleteTerminalMutationOptions,
   saveLayoutMutationOptions,
-  workspaceQuery,
   unlinkSessionPullMutationOptions,
   createSessionMutationOptions,
   selectSessionMutationOptions,
@@ -51,7 +50,7 @@ type DialogState =
   | { kind: "sessions"; initialView: SessionDialogInitialView };
 
 export function Workbench({ onAuthRequired }: { onAuthRequired: () => void }) {
-  const workspace = useQuery(workspaceQuery());
+  const workspace = useQuery(queries.workspace.get());
   if (!workspace.data) {
     return <p role="status">Loading workspace… {workspace.error?.message}</p>;
   }
@@ -105,7 +104,7 @@ function LoadedWorkbench({
     // Mutation continuations can run before the query observer rerenders.
     return (
       queryClient
-        .getQueryData<WorkspaceState>(workspaceQuery().queryKey)
+        .getQueryData<WorkspaceState>(queries.workspace.get().queryKey)
         ?.terminals.filter(
           (t) => t.sessionId === initialState.selectedSessionId,
         ) ?? []
@@ -185,7 +184,7 @@ function LoadedWorkbench({
     if (next.kind === "terminals")
       void queryClient
         .invalidateQueries(
-          { queryKey: ecq.keyOf(workspaceQuery) },
+          { queryKey: ecq.keyOf(queries.workspace.get) },
           { throwOnError: true },
         )
         .catch((error: Error) => {
@@ -320,7 +319,9 @@ function LoadedWorkbench({
     (s) => s.id === initialState.selectedSessionId,
   );
   const branches = useQuery({
-    ...branchesQuery(dialog?.kind === "sessions" ? "" : (session?.id ?? "")),
+    ...queries.sessions.branches({
+      query: { id: dialog?.kind === "sessions" ? "" : (session?.id ?? "") },
+    }),
     enabled: !!session || dialog?.kind === "sessions",
     refetchInterval: 3000,
   });
