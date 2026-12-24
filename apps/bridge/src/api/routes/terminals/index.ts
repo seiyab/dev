@@ -2,8 +2,8 @@ import type { Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_TERMINALS } from "@workbench/protocol";
-import type { WorkspaceStore } from "../../state/workspace.js";
-import type { TerminalState } from "../../state/terminals.js";
+import type { WorkspaceStore } from "#src/api/state/workspace.js";
+import type { TerminalState } from "#src/api/state/terminals.js";
 
 export function registerCreateTerminal(
   app: Hono,

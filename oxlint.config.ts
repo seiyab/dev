@@ -25,7 +25,7 @@ export default defineConfig({
         "workbench/prefer-mutation-context-client": "warn",
         "ecq/filter-keys": [
           "error",
-          { queryModules: ["./api.js", "../api.js"] },
+          { queryModules: ["./api.js", "#src/api.js"] },
         ],
         ...Object.fromEntries(
           Object.entries(preset.rules)

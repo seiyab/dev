@@ -14,7 +14,7 @@ import { createServer } from "node:net";
 import { request, createServer as httpServer } from "node:http";
 import { test } from "node:test";
 import { WebSocket } from "ws";
-import { startBridge } from "../src/api/server.js";
+import { startBridge } from "#src/api/server.js";
 import {
   parseClientMessage,
   linkVersion,

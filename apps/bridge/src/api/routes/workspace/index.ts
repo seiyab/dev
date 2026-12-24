@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { WorkspaceStore } from "../../state/workspace.js";
+import type { WorkspaceStore } from "#src/api/state/workspace.js";
 
 export function registerGetWorkspace(
   app: Hono,

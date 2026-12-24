@@ -2,6 +2,9 @@
   "name": "@workbench/web",
   "private": true,
   "type": "module",
+  "imports": {
+    "#src/*": "./src/*"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build"

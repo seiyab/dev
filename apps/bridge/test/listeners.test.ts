@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { discover, listeningSockets } from "../src/api/state/listeners.js";
+import { discover, listeningSockets } from "#src/api/state/listeners.js";
 
 test("Linux TCP tables distinguish LISTEN from connected sockets", () => {
   assert.deepEqual(

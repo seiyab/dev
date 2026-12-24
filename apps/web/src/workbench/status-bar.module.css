@@ -1,0 +1,39 @@
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 22px;
+  padding: 0 6px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status > button {
+  border: 0;
+  padding: 1px 4px;
+  color: var(--accent);
+}
+.status > button:focus-visible {
+  outline-offset: -2px;
+}
+.status .session {
+  color: var(--text);
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session > strong {
+  font-size: 10px;
+  color: var(--accent);
+  margin-right: 6px;
+}
+.feedback {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feedback:empty {
+  display: none;
+}

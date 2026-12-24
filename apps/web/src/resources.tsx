@@ -1,9 +1,10 @@
+import { Dialog } from "./dialog.js";
 import { ResourceBadge, ActionControl, StatusIcon } from "./resource-badge.js";
 import { serviceResource, type ResourceAction } from "./resource.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type {
   PortForward,
   TerminalResource,
@@ -59,14 +60,12 @@ export function Resources({
     gcTime: 0,
     retry: false,
   });
-  const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (open) {
       setFailed(false);
       setMessage("");
-      dialog.current?.showModal();
     }
   }, [open]);
   const rows = query.isError
@@ -150,11 +149,10 @@ export function Resources({
         </div>
       )}
       {open && (
-        <dialog
-          ref={dialog}
+        <Dialog
           class={styles.inspector}
           aria-label="Resource Inspector"
-          onCancel={close}
+          close={close}
         >
           <header>
             <strong>Resource Inspector</strong>
@@ -207,7 +205,7 @@ export function Resources({
             </p>
           )}
           <div role="status">{message}</div>
-        </dialog>
+        </Dialog>
       )}
     </>
   );

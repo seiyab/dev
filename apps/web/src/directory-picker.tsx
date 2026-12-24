@@ -1,3 +1,4 @@
+import { isEscape } from "./dialog.js";
 import { Folder, FolderCode, GitBranch } from "lucide-preact";
 import { useQuery } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -38,11 +39,9 @@ export function SessionLabel({
 export function DirectoryPicker({
   busy,
   choose,
-  close,
 }: {
   busy: boolean;
   choose: (path: string) => void;
-  close: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -74,10 +73,9 @@ export function DirectoryPicker({
     if (event.isComposing || busy || event.altKey || event.metaKey) return;
     const editing = event.target === input.current;
     const key = event.key;
-    if (key === "Escape" || (key === "[" && event.ctrlKey)) {
+    if (editing && isEscape(event)) {
       event.preventDefault();
-      if (editing) list.current?.focus();
-      else close();
+      list.current?.focus();
       return;
     }
     if (event.ctrlKey) return;

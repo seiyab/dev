@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { startBridge, type Bridge } from "../src/api/server.js";
+import { startBridge, type Bridge } from "#src/api/server.js";
 
 let bridge: Bridge;
 let dir: string;
@@ -73,6 +73,24 @@ async function saved(page: Page) {
     "false",
   );
 }
+
+test("Escape and Ctrl-[ dismiss workbench dialogs and restore terminal focus", async ({
+  page,
+}) => {
+  const terminal = page.locator("[data-active='true'] textarea");
+  for (const shortcut of ["?", "d", "i"]) {
+    for (const key of ["Control+[", "Escape"]) {
+      await prefix(page, shortcut);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      if (shortcut !== "i")
+        await expect(dialog.getByRole("textbox")).toBeFocused();
+      await page.keyboard.press(key);
+      await expect(dialog).toHaveCount(0);
+      await expect(terminal).toBeFocused();
+    }
+  }
+});
 
 test("compact status bar keeps terminal geometry stable across command modes", async ({
   page,

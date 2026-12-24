@@ -61,7 +61,8 @@ visible feedback. IME composition and browser/OS shortcuts are left alone in
 normal typing mode. Losing browser focus clears the pending prefix/resize mode.
 The accent border marks the focused pane. Click the session label in the bottom
 status bar to switch sessions, or click **Ctrl-g ? Help** to open the command
-palette.
+palette. Press **Escape** or **Ctrl-[** to close the command palette, detached
+terminal picker, or Resource Inspector and return focus to the terminal.
 
 In tmux copy mode, use **Page Up**, **Page Down**, or **j/k** to navigate.
 Use **Space** to start a selection, **Enter** to copy it to a tmux buffer,

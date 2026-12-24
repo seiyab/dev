@@ -8,10 +8,10 @@ import {
   parseClientMessage,
   type ServerMessage,
 } from "@workbench/protocol";
-import type { WorkspaceStore } from "../../state/workspace.js";
-import type { TerminalState } from "../../state/terminals.js";
-import type { AuthState } from "../../state/auth.js";
-import type { Tmux } from "../../tmux.js";
+import type { WorkspaceStore } from "#src/api/state/workspace.js";
+import type { TerminalState } from "#src/api/state/terminals.js";
+import type { AuthState } from "#src/api/state/auth.js";
+import type { Tmux } from "#src/api/tmux.js";
 
 export const terminalConnectPath = "/api/terminals/:id/connect";
 

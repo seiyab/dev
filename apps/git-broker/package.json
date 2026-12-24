@@ -2,6 +2,9 @@
   "name": "@workbench/git-broker",
   "private": true,
   "type": "module",
+  "imports": {
+    "#src/*.js": "./src/*.ts"
+  },
   "scripts": {
     "build": "node --experimental-strip-types ../../scripts/build-git-broker.ts",
     "start": "node dist/index.js"

@@ -1,6 +1,21 @@
+import { Dialog } from "#src/dialog.js";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import styles from "./workbench.module.css";
+import { useState } from "preact/hooks";
+import styles from "./filterable-dialog.module.css";
+
+export function PickerItem({
+  children,
+  onClick,
+}: {
+  children: ComponentChildren;
+  onClick: () => void;
+}) {
+  return (
+    <button class={styles.item} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
 
 export function FilterableDialog({
   title,
@@ -13,22 +28,9 @@ export function FilterableDialog({
   notice: string;
   children: (query: string) => ComponentChildren;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
-  useEffect(() => {
-    dialog.current?.showModal();
-    dialog.current?.querySelector("input")?.focus();
-  }, []);
   return (
-    <dialog
-      class={styles.dialog}
-      ref={dialog}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      aria-labelledby="picker-title"
-    >
+    <Dialog class={styles.dialog} close={close} aria-labelledby="picker-title">
       <div class={styles.dialogHeading}>
         <h2 id="picker-title">{title}</h2>
         <button onClick={close} aria-label="Close dialog">
@@ -36,6 +38,7 @@ export function FilterableDialog({
         </button>
       </div>
       <input
+        data-initial-focus
         aria-label="Filter"
         placeholder="Filter…"
         value={query}
@@ -45,6 +48,6 @@ export function FilterableDialog({
         {notice && <p role="alert">{notice}</p>}
         {children(query.toLowerCase())}
       </div>
-    </dialog>
+    </Dialog>
   );
 }

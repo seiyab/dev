@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { linkVersion } from "@workbench/protocol";
-import type { PullCache } from "../../state/pulls.js";
-import type { WorkspaceStore } from "../../state/workspace.js";
+import type { PullCache } from "#src/api/state/pulls.js";
+import type { WorkspaceStore } from "#src/api/state/workspace.js";
 
 export function registerPulls(
   app: Hono,

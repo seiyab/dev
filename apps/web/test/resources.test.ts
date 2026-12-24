@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PullSummary, PullObservations } from "@workbench/protocol";
-import { pullResources } from "../src/pulls.js";
-import { serviceResource } from "../src/resource.js";
+import { pullResources } from "#src/pulls.js";
+import { serviceResource } from "#src/resource.js";
 
 const url = "https://github.com/demo/repo/pull/1";
 const now = 200000;

@@ -15,12 +15,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GitHubApp, GitHubPat } from "../src/github.js";
-import { brokerGit, type GitRunner } from "../src/git.js";
+import { GitHubApp, GitHubPat } from "#src/github.js";
+import { brokerGit, type GitRunner } from "#src/git.js";
 import { Readable } from "node:stream";
-import { provisionFromStdin } from "../src/provision-stdin.js";
-import { provisionGitHubBroker } from "../src/provision.js";
-import { createUpstreams } from "../src/upstreams.js";
+import { provisionFromStdin } from "#src/provision-stdin.js";
+import { provisionGitHubBroker } from "#src/provision.js";
+import { createUpstreams } from "#src/upstreams.js";
 
 const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = pair.privateKey.export({ type: "pkcs8", format: "pem" });

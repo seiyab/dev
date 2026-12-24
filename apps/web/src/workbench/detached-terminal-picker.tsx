@@ -1,6 +1,6 @@
 import type { TerminalResource } from "@workbench/protocol";
-import { FilterableDialog } from "./filterable-dialog.js";
-import styles from "./workbench.module.css";
+import { FilterableDialog, PickerItem } from "./filterable-dialog.js";
+import styles from "./detached-terminal-picker.module.css";
 
 export function DetachedTerminalPicker({
   terminals,
@@ -25,13 +25,10 @@ export function DetachedTerminalPicker({
             .filter((t) => t.title.toLowerCase().includes(query))
             .map((terminal) => (
               <div class={styles.detachedItem} key={terminal.id}>
-                <button
-                  class={styles.commandItem}
-                  onClick={() => reopen(terminal.id)}
-                >
+                <PickerItem onClick={() => reopen(terminal.id)}>
                   <span>Reopen {terminal.title}</span>
                   <span class={styles.muted}>{terminal.id.slice(0, 8)}</span>
-                </button>
+                </PickerItem>
                 <button
                   onClick={() => terminate(terminal.id)}
                   aria-label={`Terminate ${terminal.title}`}

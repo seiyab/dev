@@ -15,7 +15,7 @@ import {
   authSessionQuery,
   workspaceQuery,
 } from "./api.js";
-import { Workbench } from "./workbench/index.js";
+import { Workbench } from "#src/workbench/index.js";
 import styles from "./main.module.css";
 import "./style.css";
 
