@@ -195,3 +195,10 @@ function loadWorkspace(file: string, workspaceDir: string) {
   const state: WorkspaceState = { ...stored, version: 3, layout };
   return { state, migrated: stored.version !== 3 };
 }
+
+export function rememberDirectory(state: WorkspaceState, directory: string) {
+  return [
+    directory,
+    ...(state.recentDirectories ?? []).filter((path) => path !== directory),
+  ].slice(0, 10);
+}

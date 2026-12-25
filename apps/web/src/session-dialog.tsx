@@ -4,13 +4,8 @@ import { ResourceBadge, StatusIcon } from "./resource-badge.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
-import {
-  MAX_PANES,
-  paneIds,
-  type WorkSession,
-  type SessionAction,
-} from "@workbench/protocol";
-import { agentsQuery } from "./api.js";
+import { MAX_PANES, paneIds, type WorkSession } from "@workbench/protocol";
+import { queries } from "./api.js";
 import styles from "./session-dialog.module.css";
 
 export type SessionDialogInitialView = "sessions" | "create-session";
@@ -21,16 +16,20 @@ export function SessionDialog({
   sessions,
   selectedId,
   close,
-  act,
+  onCreate,
+  onSelect,
+  onDelete,
   notice,
   observations,
 }: {
   initialView: SessionDialogInitialView;
-  branches: Record<string, string>;
+  branches: Record<string, string | undefined>;
   sessions: WorkSession[];
   selectedId: string | null;
   close: () => void;
-  act: (action: SessionAction) => Promise<boolean>;
+  onCreate: (directory: string) => Promise<boolean>;
+  onSelect: (id: string, terminalId?: string) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
   notice: string;
   observations: PullStatusQuery;
 }) {
@@ -45,7 +44,7 @@ export function SessionDialog({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const agentQuery = useQuery({
-    ...agentsQuery(),
+    ...queries.agents.get(),
     enabled: view === "sessions",
     refetchInterval: view === "sessions" ? 2000 : false,
     gcTime: 0,
@@ -126,11 +125,11 @@ export function SessionDialog({
       }
     }
   }
-  async function submit(action: SessionAction) {
+  async function submit(run: () => Promise<boolean>) {
     if (busy) return;
     setBusy(true);
     try {
-      if (await act(action)) close();
+      if (await run()) close();
     } finally {
       setBusy(false);
     }
@@ -220,13 +219,12 @@ export function SessionDialog({
                         .filter(Boolean)
                         .join(" ")}
                       onClick={() =>
-                        void submit({
-                          action: "select",
-                          id: s.id,
-                          terminalId: layoutFull
-                            ? undefined
-                            : waiting?.terminalId,
-                        })
+                        void submit(() =>
+                          onSelect(
+                            s.id,
+                            layoutFull ? undefined : waiting?.terminalId,
+                          ),
+                        )
                       }
                     >
                       <span class={styles.sessionTitle}>
@@ -287,9 +285,7 @@ export function SessionDialog({
             </button>
             <button
               disabled={busy}
-              onClick={() =>
-                target && void submit({ action: "delete", id: target.id })
-              }
+              onClick={() => target && void submit(() => onDelete(target.id))}
             >
               Delete session and terminate terminals
             </button>
@@ -298,7 +294,7 @@ export function SessionDialog({
       ) : (
         <DirectoryPicker
           busy={busy}
-          choose={(directory) => void submit({ action: "create", directory })}
+          choose={(directory) => void submit(() => onCreate(directory))}
         />
       )}
     </Dialog>

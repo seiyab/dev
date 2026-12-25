@@ -8,14 +8,14 @@ import {
   linkVersion,
   type WorkspaceState,
 } from "@workbench/protocol";
-import { pullsQuery, workspaceQuery } from "./api.js";
+import { queries } from "./api.js";
 import type { Resource, ResourceStatus } from "./resource.js";
 
 export type PullStatusQuery = { data?: PullObservations; isError: boolean };
 export function usePullObservations(): PullStatusQuery {
   const client = useQueryClient();
   const query = useQuery({
-    ...pullsQuery(),
+    ...queries.resources.pulls(),
     refetchInterval: 5000,
     retry: false,
     gcTime: 0,
@@ -24,14 +24,14 @@ export function usePullObservations(): PullStatusQuery {
   useEffect(() => {
     if (version === undefined) return;
     const workspace = client.getQueryState<WorkspaceState>(
-      workspaceQuery().queryKey,
+      queries.workspace.get().queryKey,
     );
     // Ignore a poll superseded by a local edit or workspace refresh.
     if (!workspace?.data || workspace.dataUpdatedAt > query.dataUpdatedAt)
       return;
     if (linkVersion(workspace.data.sessions) !== version)
       void client.invalidateQueries(
-        { queryKey: ecq.keyOf(workspaceQuery) },
+        { queryKey: ecq.keyOf(queries.workspace.get) },
         { cancelRefetch: false },
       );
   }, [client, version, query.dataUpdatedAt]);

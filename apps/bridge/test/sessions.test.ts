@@ -131,16 +131,22 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       process.env.BOX_CAPABILITY_FILE = join(dir, "capability");
       writeFileSync(process.env.BOX_CAPABILITY_FILE, "a".repeat(64));
       const url = "https://github.com/demo/repo/pull/42";
-      const link = (action: string, linkRevision: number, input = url) =>
-        api("sessions", "POST", {
-          action,
-          id: "default",
-          url: input,
-          linkRevision,
-          revision: state.revision,
-        });
-      assert.equal((await link("link", 0, url + "/files")).status, 400);
-      state = await (await link("link", 0, url.replace("demo", "Demo"))).json();
+      const path = "sessions/default/pulls";
+      const link = (linkRevision: number, input = url) =>
+        api(path, "POST", { url: input, linkRevision });
+      const unlink = (linkRevision: number) =>
+        api(path + "/demo/repo/42", "DELETE", { linkRevision });
+      assert.equal(
+        (await api(path + "/demo/repo/0", "DELETE", { linkRevision: 0 }))
+          .status,
+        400,
+      );
+      assert.equal(
+        (await api(path, "POST", { url, revision: state.revision })).status,
+        400,
+      );
+      assert.equal((await link(0, url + "/files")).status, 400);
+      state = await (await link(0, url.replace("demo", "Demo"))).json();
       assert.deepEqual(workspaceStore(dir, root).get().sessions[0].pulls, [
         url,
       ]);
@@ -149,13 +155,12 @@ test("session APIs validate directories, ownership, revisions, and durable selec
           .title,
         "Fix",
       );
-      assert.equal((await link("unlink", 0)).status, 409);
-      assert.equal(
-        (await (await link("link", 1)).json()).revision,
-        state.revision,
-      );
-      state = await (await link("unlink", 1)).json();
+      assert.equal((await unlink(0)).status, 409);
+      assert.equal((await (await link(1)).json()).revision, state.revision);
+      state = await (await unlink(1)).json();
       assert.deepEqual(state.sessions[0].pulls, []);
+      assert.equal(state.sessions[0].linkRevision, 2);
+      assert.deepEqual(await (await unlink(2)).json(), state);
     } finally {
       broker.close();
       process.env = env;
@@ -170,7 +175,6 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       assert.equal(
         (
           await api("sessions", "POST", {
-            action: "create",
             name: "Invalid",
             directory,
             revision: state.revision,
@@ -182,7 +186,6 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(
       (
         await api("sessions", "POST", {
-          action: "create",
           name: "",
           directory: ".",
           revision: state.revision,
@@ -191,7 +194,6 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       400,
     );
     const created = await api("sessions", "POST", {
-      action: "create",
       directory: "project",
       revision: state.revision,
     });
@@ -201,7 +203,6 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(state.sessions.find((s) => s.id === id)?.name, undefined);
     symlinkSync(join(root, "project"), join(root, "alias"));
     const duplicate = await api("sessions", "POST", {
-      action: "create",
       directory: "alias",
       revision: state.revision,
     });
@@ -211,10 +212,10 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.equal(state.sessions.length, 2);
     assert.equal(state.terminals.length, 2);
     assert.deepEqual(
-      await (await api("sessions/directories?q=escape/")).json(),
+      await (await api("workspace/directories?q=escape/")).json(),
       [],
     );
-    assert.deepEqual(await (await api("sessions/directories?q=proj")).json(), [
+    assert.deepEqual(await (await api("workspace/directories?q=proj")).json(), [
       {
         directory: join(root, "project"),
         path: "project",
@@ -270,14 +271,47 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     );
     assert.equal(
       (
-        await api("sessions", "POST", {
-          action: "select",
-          id: "default",
+        await api("sessions/default/select", "POST", {
           revision: state.revision - 1,
         })
       ).status,
       409,
     );
+    const revision = state.revision;
+    assert.equal(
+      (await api("sessions/" + id, "DELETE", { revision: revision - 1 }))
+        .status,
+      409,
+    );
+    assert.equal(
+      (await api("sessions/missing/select", "POST", { revision })).status,
+      404,
+    );
+    assert.equal(
+      (await api("sessions/missing", "DELETE", { revision })).status,
+      404,
+    );
+    assert.equal(
+      (
+        await api("sessions", "POST", {
+          action: "rename",
+          id,
+          name: "Old client",
+          revision,
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await api("sessions/default/select", "POST", {
+          revision,
+          terminalId: state.layout.activeId,
+        })
+      ).status,
+      409,
+    );
+    assert.deepEqual(await (await api("workspace")).json(), state);
     // A pane belonging to any session protects its terminal, even when that session is inactive.
     assert.equal((await api("terminals/terminal", "DELETE")).status, 409);
     writeFileSync(
@@ -289,9 +323,7 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     );
     assert.deepEqual(workspaceStore(dir, root).get(), state);
     state = await (
-      await api("sessions", "POST", {
-        action: "delete",
-        id,
+      await api("sessions/" + id, "DELETE", {
         revision: state.revision,
       })
     ).json();
@@ -301,7 +333,7 @@ test("session APIs validate directories, ownership, revisions, and durable selec
     assert.deepEqual(workspaceStore(dir, root).get().recentDirectories, [
       join(root, "project"),
     ]);
-    const recent = await (await api("sessions/directories")).json();
+    const recent = await (await api("workspace/directories")).json();
     assert.equal(recent[0].recent, true);
     assert.equal(recent[0].open, false);
     assert.equal(recent[0].path, "project");

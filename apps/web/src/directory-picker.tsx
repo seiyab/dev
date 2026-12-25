@@ -2,7 +2,7 @@ import { isEscape } from "./dialog.js";
 import { Folder, FolderCode, GitBranch } from "lucide-preact";
 import { useQuery } from "@tanstack/preact-query";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { directoryQuery } from "./api.js";
+import { queries } from "./api.js";
 import styles from "./session-dialog.module.css";
 
 export function basename(path: string) {
@@ -53,7 +53,7 @@ export function DirectoryPicker({
     return () => clearTimeout(timer);
   }, [path]);
   const results = useQuery({
-    ...directoryQuery(query),
+    ...queries.workspace.directories({ query: { q: query } }),
     gcTime: 0,
     refetchInterval: 5000,
     enabled: path === query,

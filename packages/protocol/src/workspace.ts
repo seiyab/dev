@@ -48,12 +48,9 @@ export interface AgentStatus {
   state: "working" | "needs-input";
   since: number;
 }
-export type SessionAction =
-  | { action: "link" | "unlink"; id: string; url: string; linkRevision: number }
-  | { action: "create"; name?: string; directory: string }
-  | { action: "rename"; id: string; name: string }
-  | { action: "select"; id: string; terminalId?: string }
-  | { action: "delete"; id: string };
+export type DeleteSessionRequest = { revision: number };
+export type LinkSessionPullRequest = { url: string; linkRevision: number };
+export type UnlinkSessionPullRequest = { linkRevision: number };
 export interface DirectoryChoice {
   directory: string;
   path: string;

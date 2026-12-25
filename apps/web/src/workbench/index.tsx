@@ -4,12 +4,14 @@ import { Resources } from "#src/resources.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
 import {
-  branchesQuery,
+  queries,
   createTerminalMutationOptions,
   deleteTerminalMutationOptions,
   saveLayoutMutationOptions,
-  workspaceQuery,
-  sessionMutationOptions,
+  unlinkSessionPullMutationOptions,
+  createSessionMutationOptions,
+  selectSessionMutationOptions,
+  deleteSessionMutationOptions,
 } from "#src/api.js";
 import {
   SessionDialog,
@@ -28,7 +30,6 @@ import {
   parseLayout,
   replace,
   split,
-  type SessionAction,
   type Direction,
   type Layout,
   type TerminalResource,
@@ -49,7 +50,7 @@ type DialogState =
   | { kind: "sessions"; initialView: SessionDialogInitialView };
 
 export function Workbench({ onAuthRequired }: { onAuthRequired: () => void }) {
-  const workspace = useQuery(workspaceQuery());
+  const workspace = useQuery(queries.workspace.get());
   if (!workspace.data) {
     return <p role="status">Loading workspace… {workspace.error?.message}</p>;
   }
@@ -103,7 +104,7 @@ function LoadedWorkbench({
     // Mutation continuations can run before the query observer rerenders.
     return (
       queryClient
-        .getQueryData<WorkspaceState>(workspaceQuery().queryKey)
+        .getQueryData<WorkspaceState>(queries.workspace.get().queryKey)
         ?.terminals.filter(
           (t) => t.sessionId === initialState.selectedSessionId,
         ) ?? []
@@ -111,7 +112,10 @@ function LoadedWorkbench({
   }
   const saveLayout = useMutation(saveLayoutMutationOptions);
   const createTerminal = useMutation(createTerminalMutationOptions);
-  const mutateSession = useMutation(sessionMutationOptions);
+  const createSession = useMutation(createSessionMutationOptions);
+  const selectSession = useMutation(selectSessionMutationOptions);
+  const deleteSession = useMutation(deleteSessionMutationOptions);
+  const unlinkPull = useMutation(unlinkSessionPullMutationOptions);
   const deleteTerminal = useMutation(deleteTerminalMutationOptions);
   useEffect(() => {
     alive.current = true;
@@ -180,7 +184,7 @@ function LoadedWorkbench({
     if (next.kind === "terminals")
       void queryClient
         .invalidateQueries(
-          { queryKey: ecq.keyOf(workspaceQuery) },
+          { queryKey: ecq.keyOf(queries.workspace.get) },
           { throwOnError: true },
         )
         .catch((error: Error) => {
@@ -258,20 +262,20 @@ function LoadedWorkbench({
       setNotice((error as Error).message);
     }
   }
-  async function sessionAction(action: SessionAction) {
+  async function sessionAction(
+    run: (revision: number) => Promise<WorkspaceState>,
+    restoreLayout = false,
+  ) {
     if (busy.current || blocked.current) return false;
     busy.current = true;
     changingSession.current = true;
     try {
       await queue.current;
       if (blocked.current) return false;
-      const state = await mutateSession.mutateAsync({
-        ...action,
-        revision: revision.current,
-      });
+      const state = await run(revision.current);
       revision.current = state.revision;
       if (
-        action.action === "select" &&
+        restoreLayout &&
         state.selectedSessionId === initialState.selectedSessionId
       ) {
         layoutRef.current = state.layout;
@@ -315,7 +319,9 @@ function LoadedWorkbench({
     (s) => s.id === initialState.selectedSessionId,
   );
   const branches = useQuery({
-    ...branchesQuery(dialog?.kind === "sessions" ? "" : (session?.id ?? "")),
+    ...queries.sessions.branches({
+      query: { id: dialog?.kind === "sessions" ? "" : (session?.id ?? "") },
+    }),
     enabled: !!session || dialog?.kind === "sessions",
     refetchInterval: 3000,
   });
@@ -525,7 +531,9 @@ function LoadedWorkbench({
         <Resources
           observations={observations}
           session={session}
-          act={sessionAction}
+          onUnlink={(input) =>
+            sessionAction(() => unlinkPull.mutateAsync(input))
+          }
           notice={notice}
           sessionId={initialState.selectedSessionId}
           terminals={resources}
@@ -556,7 +564,23 @@ function LoadedWorkbench({
           )}
           selectedId={initialState.selectedSessionId}
           close={closeDialog}
-          act={sessionAction}
+          onCreate={(directory) =>
+            sessionAction((revision) =>
+              createSession.mutateAsync({ directory, revision }),
+            )
+          }
+          onSelect={(id, terminalId) =>
+            sessionAction(
+              (revision) =>
+                selectSession.mutateAsync({ id, terminalId, revision }),
+              true,
+            )
+          }
+          onDelete={(id) =>
+            sessionAction((revision) =>
+              deleteSession.mutateAsync({ revision, id }),
+            )
+          }
           notice={notice}
         />
       )}

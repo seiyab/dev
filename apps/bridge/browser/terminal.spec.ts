@@ -712,7 +712,7 @@ test("switching sessions waits for queued layout saves", async ({ page }) => {
     await route.continue();
   });
   page.on("request", (request) => {
-    if (request.url().endsWith("/api/sessions")) switching = true;
+    if (request.url().endsWith("/select")) switching = true;
   });
   try {
     await prefix(page, "%");

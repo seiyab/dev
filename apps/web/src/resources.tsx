@@ -8,16 +8,16 @@ import { useEffect, useState } from "preact/hooks";
 import type {
   PortForward,
   TerminalResource,
-  SessionAction,
+  UnlinkSessionPullRequest,
   WorkSession,
 } from "@workbench/protocol";
-import { request, resourcesQuery } from "./api.js";
+import { request, queries } from "./api.js";
 import styles from "./resources.module.css";
 
 export function Resources({
   sessionId,
   session,
-  act,
+  onUnlink,
   notice,
   observations,
   terminals,
@@ -27,7 +27,9 @@ export function Resources({
   focus,
 }: {
   session: WorkSession | undefined;
-  act: (action: SessionAction) => Promise<boolean>;
+  onUnlink: (
+    input: UnlinkSessionPullRequest & { id: string; url: string },
+  ) => Promise<boolean>;
   notice: string;
   observations: PullStatusQuery;
   sessionId: string | null;
@@ -43,8 +45,7 @@ export function Resources({
     if (!session || busy) return;
     setMessage("");
     setBusy(true);
-    const ok = await act({
-      action: "unlink",
+    const ok = await onUnlink({
       id: session.id,
       url,
       linkRevision: session.linkRevision,
@@ -54,7 +55,7 @@ export function Resources({
   }
   const queryClient = useQueryClient();
   const query = useQuery({
-    ...resourcesQuery(),
+    ...queries.resources.get(),
     refetchInterval: 3000,
     enabled: !!sessionId,
     gcTime: 0,
@@ -120,7 +121,7 @@ export function Resources({
         else setMessage("Forward ready. Use the Open link.");
       }
       await queryClient.invalidateQueries({
-        queryKey: ecq.keyOf(resourcesQuery),
+        queryKey: ecq.keyOf(queries.resources.get),
       });
     } catch (error) {
       tab?.close();
