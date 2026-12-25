@@ -1,4 +1,4 @@
-import styles from "./terminal-pane.module.css";
+import styles from "./terminal-view.module.css";
 import "@xterm/xterm/css/xterm.css";
 import { useLayoutEffect } from "preact/hooks";
 import {
@@ -9,7 +9,7 @@ import {
 export interface TerminalHandle extends ConnectionHandle {
   connectionAction: { label: string; run: () => void };
 }
-interface TerminalPaneProps {
+interface TerminalViewProps {
   id: string;
   title: string;
   active: boolean;
@@ -19,11 +19,11 @@ interface TerminalPaneProps {
   register: (handle: TerminalHandle | null) => void;
 }
 
-export function TerminalPane(props: TerminalPaneProps) {
-  return <TerminalPaneInstance key={props.id} {...props} />;
+export function TerminalView(props: TerminalViewProps) {
+  return <TerminalViewInstance key={props.id} {...props} />;
 }
 
-function TerminalPaneInstance({
+function TerminalViewInstance({
   id,
   title,
   active,
@@ -31,7 +31,7 @@ function TerminalPaneInstance({
   onClose,
   onAuthRequired,
   register,
-}: TerminalPaneProps) {
+}: TerminalViewProps) {
   const {
     host,
     status,

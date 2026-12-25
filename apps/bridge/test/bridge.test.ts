@@ -391,10 +391,18 @@ test(
           id: "split-one",
           axis: "x",
           ratio: 0.6,
-          first: { type: "terminal", id: "terminal" },
-          second: { type: "terminal", id: second.id },
+          first: {
+            type: "pane",
+            id: "one",
+            view: { kind: "terminal", terminalId: "terminal" },
+          },
+          second: {
+            type: "pane",
+            id: "two",
+            view: { kind: "terminal", terminalId: second.id },
+          },
         },
-        activeId: second.id,
+        activeId: "two",
         zoomedId: null,
       };
       assert.equal(
@@ -597,7 +605,7 @@ test("PR submission links only the originating tmux session, including existing 
       directory: "other",
       revision: 0,
     });
-    await (await attach(f, true, other.layout.activeId)).detach();
+    await (await attach(f, true, other.layout.root.view.terminalId)).detach();
     let attempt = 0;
     async function submit() {
       const marker = ++attempt;

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { paneIds, parseLayout, type PaneNode } from "@workbench/protocol";
+import {
+  createPane,
+  split,
+  terminalPane,
+  paneIds,
+  parseLayout,
+  type PaneNode,
+} from "@workbench/protocol";
 import {
   neighbor,
   placements,
@@ -13,14 +20,14 @@ const tree: PaneNode = {
   id: "outer",
   axis: "x",
   ratio: 0.5,
-  first: { type: "terminal", id: "left" },
+  first: createPane({ kind: "terminal", terminalId: "left" }, "left"),
   second: {
     type: "split",
     id: "inner",
     axis: "y",
     ratio: 0.5,
-    first: { type: "terminal", id: "top" },
-    second: { type: "terminal", id: "bottom" },
+    first: createPane({ kind: "terminal", terminalId: "top" }, "top"),
+    second: createPane({ kind: "terminal", terminalId: "bottom" }, "bottom"),
   },
 };
 
@@ -71,5 +78,19 @@ test("layout validation rejects dangling focus, invalid zoom and unknown termina
   assert.deepEqual(
     parseLayout({ root: null, activeId: null, zoomedId: null }, []),
     { root: null, activeId: null, zoomedId: null },
+  );
+});
+
+test("split preserves the original view and rejects duplicate terminal attachments", () => {
+  const view = { kind: "terminal", terminalId: "shell" } as const;
+  const first = createPane(view, "first");
+  const root = split(first, first.id, createPane(view, "second"), "x");
+  assert.deepEqual(terminalPane(root, "shell"), first);
+  assert.deepEqual(paneIds(root), ["first", "second"]);
+  assert.equal(
+    parseLayout({ root, activeId: "second", zoomedId: null }, [
+      { id: "shell" },
+    ]),
+    null,
   );
 });

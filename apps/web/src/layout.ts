@@ -21,25 +21,8 @@ export function placements(
 ): Placement[] {
   if (!node) return [];
   const result = [{ node, rect }];
-  if (node.type === "terminal") return result;
-  const [a, b] =
-    node.axis === "x"
-      ? [
-          { ...rect, width: rect.width * node.ratio },
-          {
-            ...rect,
-            x: rect.x + rect.width * node.ratio,
-            width: rect.width * (1 - node.ratio),
-          },
-        ]
-      : [
-          { ...rect, height: rect.height * node.ratio },
-          {
-            ...rect,
-            y: rect.y + rect.height * node.ratio,
-            height: rect.height * (1 - node.ratio),
-          },
-        ];
+  if (node.type === "pane") return result;
+  const [a, b] = splitRect(rect, node.axis, node.ratio);
   return [
     ...result,
     ...placements(node.first, a),
@@ -53,7 +36,7 @@ export function neighbor(
   id: string,
   direction: Direction,
 ): string | undefined {
-  const panes = placements(root).filter((p) => p.node.type === "terminal");
+  const panes = placements(root).filter((p) => p.node.type === "pane");
   const source = panes.find((p) => p.node.id === id)?.rect;
   if (!source) return;
   const vertical = direction === "j" || direction === "k";
@@ -95,7 +78,7 @@ export function resizePane(
   function boundary(
     node: PaneNode | null,
   ): Extract<PaneNode, { type: "split" }> | null {
-    if (!node || node.type === "terminal") return null;
+    if (!node || node.type === "pane") return null;
     const first = paneIds(node.first).includes(id),
       second = paneIds(node.second).includes(id);
     if (!first && !second) return null;
@@ -114,4 +97,28 @@ export function resizePane(
   return ratio === target.ratio
     ? root
     : replace(root, target.id, { ...target, ratio });
+}
+
+export function splitRect(
+  rect: Rect,
+  axis: "x" | "y",
+  ratio: number,
+): [Rect, Rect] {
+  return axis === "x"
+    ? [
+        { ...rect, width: rect.width * ratio },
+        {
+          ...rect,
+          x: rect.x + rect.width * ratio,
+          width: rect.width * (1 - ratio),
+        },
+      ]
+    : [
+        { ...rect, height: rect.height * ratio },
+        {
+          ...rect,
+          y: rect.y + rect.height * ratio,
+          height: rect.height * (1 - ratio),
+        },
+      ];
 }

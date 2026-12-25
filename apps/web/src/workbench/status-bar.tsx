@@ -6,6 +6,7 @@ import styles from "./status-bar.module.css";
 export type WorkbenchMode = "normal" | "prefix" | "resize";
 
 export function StatusBar({
+  inert,
   session,
   branch,
   mode,
@@ -16,6 +17,7 @@ export function StatusBar({
   showCommands,
   children,
 }: {
+  inert: boolean;
   session?: WorkSession;
   branch?: string;
   mode: WorkbenchMode;
@@ -27,7 +29,12 @@ export function StatusBar({
   children: ComponentChildren;
 }) {
   return (
-    <footer class={styles.status} data-layout-status aria-busy={pending}>
+    <footer
+      inert={inert}
+      class={styles.status}
+      data-layout-status
+      aria-busy={pending}
+    >
       {mode === "normal" && !notice && (
         <button
           class={styles.session}

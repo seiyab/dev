@@ -9,7 +9,7 @@ import type { TerminalState } from "#src/api/state/terminals.js";
 import { sessionRequest } from "./request.js";
 import { randomBytes } from "node:crypto";
 import { canonical } from "#src/api/state/directories.js";
-import { MAX_TERMINALS } from "@workbench/protocol";
+import { MAX_TERMINALS, createPane } from "@workbench/protocol";
 
 export function createSessionRoute({
   workspace,
@@ -75,9 +75,10 @@ export function createSessionRoute({
         started: false,
         sessionId: id,
       };
+      const pane = createPane({ kind: "terminal", terminalId: terminal.id });
       const layout = {
-        root: { type: "terminal" as const, id: terminal.id },
-        activeId: terminal.id,
+        root: pane,
+        activeId: pane.id,
         zoomedId: null,
       };
       return c.json(

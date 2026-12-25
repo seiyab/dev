@@ -1,8 +1,14 @@
 export const MAX_PANES = 16;
 export const MAX_TERMINALS = 64;
 export type Direction = "h" | "j" | "k" | "l";
+export type ViewSpec = { kind: "terminal"; terminalId: string };
+export interface Pane {
+  type: "pane";
+  id: string;
+  view: ViewSpec;
+}
 export type PaneNode =
-  | { type: "terminal"; id: string }
+  | Pane
   | {
       type: "split";
       id: string;
@@ -60,7 +66,7 @@ export interface DirectoryChoice {
 }
 export interface WorkspaceState {
   recentDirectories?: string[];
-  version: 3;
+  version: 4;
   sessions: WorkSession[];
   selectedSessionId: string | null;
   revision: number;
@@ -71,11 +77,25 @@ export interface WorkspaceState {
 export const validId = (id: unknown): id is string =>
   typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
 
-export function paneIds(node: PaneNode | null): string[] {
+export function panes(node: PaneNode | null): Pane[] {
   if (!node) return [];
-  return node.type === "terminal"
-    ? [node.id]
-    : [...paneIds(node.first), ...paneIds(node.second)];
+  return node.type === "pane"
+    ? [node]
+    : [...panes(node.first), ...panes(node.second)];
+}
+export function paneIds(node: PaneNode | null) {
+  return panes(node).map((p) => p.id);
+}
+export function terminalPane(root: PaneNode | null, terminalId: string) {
+  return panes(root).find(
+    (p) => p.view.kind === "terminal" && p.view.terminalId === terminalId,
+  );
+}
+export function createPane(
+  view: ViewSpec,
+  id: string = crypto.randomUUID(),
+): Pane {
+  return { type: "pane", id, view };
 }
 
 export function parseLayout(
@@ -85,16 +105,28 @@ export function parseLayout(
   if (!value || typeof value !== "object") return null;
   const layout = value as Layout;
   const ids = new Set<string>();
+  const attached = new Set<string>();
   let count = 0;
   function node(value: unknown, depth: number): PaneNode | null {
     if (!value || typeof value !== "object" || depth > 8) return null;
     const n = value as PaneNode;
     if (!validId(n.id) || ids.has(n.id)) return null;
     ids.add(n.id);
-    if (n.type === "terminal") {
-      if (++count > MAX_PANES || !terminals.some((t) => t.id === n.id))
+    // Pre-v4 layouts used the terminal resource ID as the leaf ID.
+    const legacy = "type" in value && value.type === "terminal";
+    if (legacy || n.type === "pane") {
+      if (++count > MAX_PANES) return null;
+      const view =
+        n.type === "pane" ? n.view : { kind: "terminal", terminalId: n.id };
+      if (view?.kind !== "terminal") return null;
+      const { terminalId } = view;
+      if (
+        attached.has(terminalId) ||
+        !terminals.some((t) => t.id === terminalId)
+      )
         return null;
-      return { type: "terminal", id: n.id };
+      attached.add(terminalId);
+      return createPane({ kind: "terminal", terminalId }, n.id);
     }
     if (
       n.type !== "split" ||
@@ -129,7 +161,7 @@ export function replace(
   replacement: PaneNode | null,
 ): PaneNode | null {
   if (!node || node.id === id) return replacement;
-  if (node.type === "terminal") return node;
+  if (node.type === "pane") return node;
   const first = replace(node.first, id, replacement),
     second = replace(node.second, id, replacement);
   return first && second ? { ...node, first, second } : (first ?? second);
@@ -137,17 +169,18 @@ export function replace(
 export function split(
   root: PaneNode | null,
   target: string | null,
-  id: string,
+  leaf: Pane,
   axis: "x" | "y",
 ): PaneNode {
-  const leaf: PaneNode = { type: "terminal", id };
-  if (!root || !target) return leaf;
+  if (!root) return leaf;
+  const first = panes(root).find((p) => p.id === target);
+  if (!first || !target) throw new Error("Missing split target");
   return replace(root, target, {
     type: "split",
     id: crypto.randomUUID(),
     axis,
     ratio: 0.5,
-    first: { type: "terminal", id: target },
+    first,
     second: leaf,
   })!;
 }

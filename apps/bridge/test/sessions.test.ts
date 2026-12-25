@@ -22,7 +22,11 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
   const dir = mkdtempSync(join(tmpdir(), "wb-migrate-"));
   try {
     const layout = {
-      root: { type: "terminal", id: "legacy" },
+      root: {
+        type: "pane",
+        id: "legacy",
+        view: { kind: "terminal", terminalId: "legacy" },
+      },
       activeId: "legacy",
       zoomedId: null,
     };
@@ -32,11 +36,11 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
         version: 1,
         revision: 17,
         terminals: [{ id: "legacy", title: "Existing", started: true }],
-        layout,
+        layout: { ...layout, root: { type: "terminal", id: "legacy" } },
       }),
     );
     const state = workspaceStore(dir, dir).get();
-    assert.equal(state.version, 3);
+    assert.equal(state.version, 4);
     assert.equal(state.revision, 17);
     assert.equal(state.selectedSessionId, "default");
     assert.deepEqual(state.layout, layout);
@@ -56,7 +60,7 @@ test("legacy workspace migration preserves terminal identities, layout, and revi
     assert.deepEqual(workspaceStore(dir, dir).get(), state);
     assert.equal(
       JSON.parse(readFileSync(join(dir, "workspace.json"), "utf8")).version,
-      3,
+      4,
     );
     const malformed = {
       ...state,
@@ -227,8 +231,12 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       state.sessions.find((s) => s.id === id)?.directory,
       join(root, "project"),
     );
+    const pane = state.layout.root;
+    assert.ok(pane?.type === "pane");
+    assert.equal(pane.id, state.layout.activeId);
+    assert.notEqual(pane.id, pane.view.terminalId);
     assert.equal(
-      state.terminals.find((t) => t.id === state.layout.activeId)?.sessionId,
+      state.terminals.find((t) => t.id === pane.view.terminalId)?.sessionId,
       id,
     );
     const project = join(root, "project");
@@ -306,7 +314,7 @@ test("session APIs validate directories, ownership, revisions, and durable selec
       (
         await api("sessions/default/select", "POST", {
           revision,
-          terminalId: state.layout.activeId,
+          terminalId: pane.view.terminalId,
         })
       ).status,
       409,

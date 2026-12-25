@@ -174,6 +174,7 @@ test("keyboard splits preserve independent shells, focus, resize, zoom, and save
   const first = page.locator(`[data-pane-id="${firstId}"]`);
   await command(page, "export WB_PANE=first");
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await expect(
     page.locator("[data-active='true']").getByRole("status"),
@@ -207,6 +208,7 @@ test("keyboard splits preserve independent shells, focus, resize, zoom, and save
     secondId!,
   );
   await prefix(page, '"');
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(3);
   await expect(
     page.locator("[data-active='true']").getByRole("status"),
@@ -295,6 +297,7 @@ test("nvim keeps an unsaved buffer across splits and browser reload", async ({
   await page.keyboard.type("workbench-unsaved-buffer");
   await page.keyboard.press("Escape");
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await expect(
     page.locator("[data-active='true']").getByRole("status"),
@@ -330,6 +333,7 @@ test("a layout conflict preserves the saved layout and keeps local focus accurat
   });
   expect(external.status()).toBe(200);
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await expect(page.locator("[data-layout-status]")).toContainText(
     "Layout not saved",
@@ -351,6 +355,7 @@ test("shell exit closes its pane and persists the empty layout after the last ex
 }) => {
   await command(page, "export SURVIVOR=alive");
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await expect(
     page.locator("[data-active='true']").getByRole("status"),
@@ -384,6 +389,7 @@ test("queued layout mutations use each preceding save's revision", async ({
   });
   try {
     await prefix(page, "%");
+    await page.keyboard.press("t");
     await expect.poll(() => revisions.length).toBe(1);
     await expect(page.locator("[data-pane-id]")).toHaveCount(2);
     await prefix(page, "z");
@@ -412,6 +418,7 @@ test("signing in after session expiry loads a fresh workspace", async ({
   context,
 }) => {
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await saved(page);
   await context.clearCookies();
@@ -449,6 +456,7 @@ test("terminal mutations update the query cache even when invalidation refetches
     }
   });
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await expect(
     page.locator("[data-active='true']").getByRole("status"),
@@ -503,7 +511,7 @@ test("session picker follows Codex attention to a detached terminal", async ({
   // Use a foreground process with Codex's name and title protocol without a provider login.
   copyFileSync("/bin/bash", codex);
   const terminal = page.locator("[data-active='true']");
-  const terminalId = (await terminal.getAttribute("data-pane-id"))!;
+  const terminalId = (await terminal.getAttribute("data-terminal-id"))!;
   await command(
     page,
     `'${codex}' -c 'printf "\\033]2;\\342\\240\\213 Default\\007"; read -r'`,
@@ -545,7 +553,7 @@ test("session picker follows Codex attention to a detached terminal", async ({
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(terminal).toHaveAttribute("data-pane-id", terminalId);
+  await expect(terminal).toHaveAttribute("data-terminal-id", terminalId);
   await expect(terminal.getByRole("status")).toHaveText("Connected");
   await expect(terminal.locator("textarea")).toBeFocused();
 
@@ -620,6 +628,7 @@ test("directory sessions preserve independent shells, layouts, and selection", a
   mkdirSync(join(dir, "project"));
   await command(page, "export SESSION_MARKER=original");
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await saved(page);
   await createSession(page, "project");
@@ -629,6 +638,7 @@ test("directory sessions preserve independent shells, layouts, and selection", a
   );
   await command(page, "export SESSION_MARKER=project");
   await prefix(page, "%");
+  await page.keyboard.press("t");
   await expect(page.locator("[data-pane-id]")).toHaveCount(2);
   await expect(
     page.locator("[data-active='true']").getByRole("status"),
@@ -716,6 +726,7 @@ test("switching sessions waits for queued layout saves", async ({ page }) => {
   });
   try {
     await prefix(page, "%");
+    await page.keyboard.press("t");
     await expect.poll(() => saving).toBe(true);
     await prefix(page, "s");
     await page.getByRole("button", { name: /Switch to Other/ }).click();
@@ -845,4 +856,30 @@ test("directory navigation, live branches and duplicate switching", async ({
   await prefix(page, "n");
   await expect(selected).toContainText("beta");
   await expect(page.getByText("Recent", { exact: true })).toBeVisible();
+});
+
+test("splitting previews a view without allocating a terminal or saving until chosen", async ({
+  page,
+}) => {
+  await prefix(page, "z");
+  await saved(page);
+  const workspace = async () =>
+    (await page.request.get("http://127.0.0.1:3173/api/workspace")).json();
+  const before = await workspace();
+  await prefix(page, "%");
+  const picker = page.getByRole("dialog", { name: "Open view" });
+  await expect(picker.getByRole("button", { name: /Terminal/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator("[data-active=true] textarea")).toBeFocused();
+  await expect(page.locator("[data-layout-status]")).toContainText("Zoomed");
+  expect(await workspace()).toEqual(before);
+  await prefix(page, '"');
+  await picker.getByRole("button", { name: /Terminal/ }).click();
+  await expect(page.locator("[data-pane-id]")).toHaveCount(2);
+  const active = page.locator("[data-active=true]");
+  await expect(active.locator("textarea")).toBeFocused();
+  expect(await active.getAttribute("data-pane-id")).not.toBe(
+    await active.getAttribute("data-terminal-id"),
+  );
 });

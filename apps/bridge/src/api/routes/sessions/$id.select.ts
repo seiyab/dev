@@ -9,6 +9,8 @@ import type { TerminalState } from "#src/api/state/terminals.js";
 import { sessionRequest } from "./request.js";
 import {
   paneIds,
+  createPane,
+  terminalPane,
   parseLayout,
   split,
   type Layout,
@@ -21,19 +23,21 @@ function focusTerminal(
   terminals: TerminalResource[],
 ) {
   const leaves = paneIds(layout.root);
-  if (leaves.includes(terminalId)) {
+  const existing = terminalPane(layout.root, terminalId);
+  if (existing) {
     return {
       ...layout,
-      activeId: terminalId,
-      zoomedId: layout.zoomedId ? terminalId : null,
+      activeId: existing.id,
+      zoomedId: layout.zoomedId ? existing.id : null,
     };
   }
   // Try the active pane first, then other panes if its split is too deep.
+  const pane = createPane({ kind: "terminal", terminalId });
   for (const target of new Set([layout.activeId, ...leaves])) {
     const reopened = parseLayout(
       {
-        root: split(layout.root, target, terminalId, "x"),
-        activeId: terminalId,
+        root: split(layout.root, target, pane, "x"),
+        activeId: pane.id,
         zoomedId: null,
       },
       terminals,

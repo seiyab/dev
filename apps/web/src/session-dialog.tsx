@@ -4,7 +4,12 @@ import { ResourceBadge, StatusIcon } from "./resource-badge.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
-import { MAX_PANES, paneIds, type WorkSession } from "@workbench/protocol";
+import {
+  MAX_PANES,
+  paneIds,
+  terminalPane,
+  type WorkSession,
+} from "@workbench/protocol";
 import { queries } from "./api.js";
 import styles from "./session-dialog.module.css";
 
@@ -190,7 +195,7 @@ export function SessionDialog({
                 const layoutFull =
                   waiting &&
                   panes.length >= MAX_PANES &&
-                  !panes.includes(waiting.terminalId);
+                  !terminalPane(s.layout.root, waiting.terminalId);
                 const working = agents.some(
                   (agent) =>
                     agent.sessionId === s.id && agent.state === "working",
