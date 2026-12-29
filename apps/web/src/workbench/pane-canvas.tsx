@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import type { Layout, TerminalResource } from "@workbench/protocol";
-import { splitRect, placements, type Rect } from "#src/layout.js";
-import { views, type ViewHandle } from "./views.js";
+import { placements, type Rect } from "#src/layout.js";
+import { renderView, type View, type ViewHandle } from "./views.js";
+
 import styles from "./pane-canvas.module.css";
 
 function paneStyle(rect: Rect) {
@@ -21,45 +22,44 @@ export function PaneCanvas({
   closePane,
   onAuthRequired,
   register,
-  preview,
   children,
 }: {
-  layout: Layout | null;
+  layout: Layout<View> | null;
   terminals: TerminalResource[];
   dialogOpen: boolean;
   focus: (id: string) => void;
   closePane: (id: string) => void;
   onAuthRequired: () => void;
   register: (id: string, handle: ViewHandle | null) => void;
-  preview?: { axis: "x" | "y"; picker: ComponentChildren };
   children: ComponentChildren;
 }) {
   const positions = placements(layout?.root ?? null);
-  let pickerRect: Rect = { x: 0, y: 0, width: 1, height: 1 };
-  const target = positions.find((p) => p.node.id === layout?.activeId);
-  if (preview && target)
-    [target.rect, pickerRect] = splitRect(target.rect, preview.axis, 0.5);
-  const zoomedId = preview ? null : layout?.zoomedId;
+  const zoomedId = layout?.zoomedId;
   return (
     <div class={styles.canvas}>
       {positions.map(({ node, rect }) => {
         if (node.type !== "pane") return null;
         const { view } = node;
-        const definition = views[view.kind];
-        const View = definition.render;
-        const title = definition.label(view, terminals);
+        const active = layout?.activeId === node.id;
+        const { title, modal, content } = renderView(view, terminals, {
+          active: active && !dialogOpen,
+          onFocus: () => focus(node.id),
+          onClose: () => closePane(node.id),
+          onAuthRequired,
+          register: (handle) => register(node.id, handle),
+        });
         const hidden = !!zoomedId && zoomedId !== node.id;
         return (
           <section
             key={node.id}
-            inert={!!preview}
+            inert={dialogOpen && !modal}
             data-pane-id={node.id}
             data-terminal-id={
               view.kind === "terminal" ? view.terminalId : undefined
             }
             aria-label={title}
-            data-active={!preview && layout?.activeId === node.id}
-            class={`${styles.pane} ${!preview && layout?.activeId === node.id ? styles.activePane : ""}`}
+            data-active={active}
+            class={`${styles.pane} ${active ? styles.activePane : ""}`}
             style={{
               ...paneStyle(
                 zoomedId === node.id
@@ -69,27 +69,11 @@ export function PaneCanvas({
               display: hidden ? "none" : undefined,
             }}
           >
-            <View
-              view={view}
-              title={title}
-              active={!preview && layout?.activeId === node.id && !dialogOpen}
-              onFocus={() => focus(node.id)}
-              onClose={() => closePane(node.id)}
-              onAuthRequired={onAuthRequired}
-              register={(handle) => register(node.id, handle)}
-            />
+            {content}
           </section>
         );
       })}
-      {preview && (
-        <section
-          class={styles.pane + " " + styles.activePane}
-          style={paneStyle(pickerRect)}
-        >
-          {preview.picker}
-        </section>
-      )}
-      {!preview && !layout?.root && children}
+      {!layout?.root && children}
     </div>
   );
 }

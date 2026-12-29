@@ -11,6 +11,8 @@ import {
 import {
   neighbor,
   placements,
+  planSplit,
+  withSplit,
   replace,
   resizePane,
 } from "../../web/src/layout.js";
@@ -93,4 +95,24 @@ test("split preserves the original view and rejects duplicate terminal attachmen
     ]),
     null,
   );
+});
+
+test("a picker uses the chosen view's placement but cannot be persisted", () => {
+  const layout = { root: tree, activeId: "top", zoomedId: "top" };
+  const plan = planSplit("x");
+  const draft = withSplit(layout, plan, { kind: "picker" });
+  const chosen = withSplit(layout, plan, {
+    kind: "terminal",
+    terminalId: "new",
+  } as const);
+  const resources = ["left", "top", "bottom", "new"].map((id) => ({ id }));
+  assert.equal(parseLayout(draft, resources), null);
+  assert.deepEqual(parseLayout(chosen, resources), chosen);
+  assert.equal(draft.activeId, chosen.activeId);
+  assert.equal(draft.zoomedId, null);
+  assert.deepEqual(
+    placements(draft.root).map(({ node, rect }) => [node.id, rect]),
+    placements(chosen.root).map(({ node, rect }) => [node.id, rect]),
+  );
+  assert.equal(layout.zoomedId, "top");
 });

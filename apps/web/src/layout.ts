@@ -1,5 +1,8 @@
 import {
   paneIds,
+  split,
+  type Layout,
+  type ViewSpec,
   replace,
   type PaneNode,
   type Direction,
@@ -11,14 +14,14 @@ export interface Rect {
   width: number;
   height: number;
 }
-export interface Placement {
-  node: PaneNode;
+export interface Placement<V> {
+  node: PaneNode<V>;
   rect: Rect;
 }
-export function placements(
-  node: PaneNode | null,
+export function placements<V>(
+  node: PaneNode<V> | null,
   rect: Rect = { x: 0, y: 0, width: 1, height: 1 },
-): Placement[] {
+): Placement<V>[] {
   if (!node) return [];
   const result = [{ node, rect }];
   if (node.type === "pane") return result;
@@ -99,11 +102,7 @@ export function resizePane(
     : replace(root, target.id, { ...target, ratio });
 }
 
-export function splitRect(
-  rect: Rect,
-  axis: "x" | "y",
-  ratio: number,
-): [Rect, Rect] {
+function splitRect(rect: Rect, axis: "x" | "y", ratio: number): [Rect, Rect] {
   return axis === "x"
     ? [
         { ...rect, width: rect.width * ratio },
@@ -121,4 +120,29 @@ export function splitRect(
           height: rect.height * (1 - ratio),
         },
       ];
+}
+
+// Use the same leaf and split IDs for the temporary view and the chosen view.
+export function planSplit(axis: "x" | "y") {
+  return { axis, paneId: crypto.randomUUID(), splitId: crypto.randomUUID() };
+}
+export type SplitPlan = ReturnType<typeof planSplit>;
+
+export function withSplit<V>(
+  layout: Layout,
+  plan: SplitPlan,
+  view: V,
+): Layout<ViewSpec | V> {
+  const { paneId, splitId, axis } = plan;
+  return {
+    root: split<ViewSpec | V>(
+      layout.root,
+      layout.activeId,
+      { type: "pane", id: paneId, view },
+      axis,
+      splitId,
+    ),
+    activeId: paneId,
+    zoomedId: null,
+  };
 }

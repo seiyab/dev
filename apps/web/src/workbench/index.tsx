@@ -27,12 +27,10 @@ import {
 import {
   MAX_PANES,
   paneIds,
-  createPane,
   terminalPane,
   type ViewSpec,
   parseLayout,
   replace,
-  split,
   type Direction,
   type Layout,
   type TerminalResource,
@@ -41,15 +39,21 @@ import {
 import { PaneCanvas } from "./pane-canvas.js";
 import { EmptyWorkspace, LoadingWorkspace } from "./empty-workspace.js";
 import type { ViewHandle } from "./views.js";
-import { neighbor, resizePane } from "#src/layout.js";
+import {
+  neighbor,
+  resizePane,
+  planSplit,
+  withSplit,
+  type SplitPlan,
+} from "#src/layout.js";
 
 import { CommandPicker, type Command } from "./command-picker.js";
 import { DetachedTerminalPicker } from "./detached-terminal-picker.js";
 
-import { ViewPicker } from "./view-picker.js";
+import type { PickerView } from "./view-picker.js";
 
 type DialogState =
-  | { kind: "views"; axis: "x" | "y" }
+  | { kind: "views"; plan: SplitPlan }
   | { kind: "resources" }
   | { kind: "terminals" }
   | { kind: "commands" }
@@ -200,7 +204,7 @@ function LoadedWorkbench({
   function showSessions() {
     openDialog({ kind: "sessions", initialView: "sessions" });
   }
-  function insert(view: ViewSpec, axis: "x" | "y") {
+  function insert(view: ViewSpec, plan: SplitPlan) {
     const current = layoutRef.current;
     if (
       !current ||
@@ -208,12 +212,7 @@ function LoadedWorkbench({
       blocked.current
     )
       return;
-    const pane = createPane(view);
-    const next = {
-      root: split(current.root, current.activeId, pane, axis),
-      activeId: pane.id,
-      zoomedId: null,
-    };
+    const next = withSplit(current, plan, view);
     if (!parseLayout(next, currentResources())) {
       setNotice(
         "Layout nesting limit reached. The terminal is available in the detached picker.",
@@ -222,7 +221,7 @@ function LoadedWorkbench({
     }
     commit(next);
   }
-  async function newPane(axis: "x" | "y", kind?: ViewSpec["kind"]) {
+  async function newPane(plan: SplitPlan, kind?: ViewSpec["kind"]) {
     const current = layoutRef.current;
     if (
       !current ||
@@ -235,18 +234,19 @@ function LoadedWorkbench({
       setNotice(`A layout supports up to ${MAX_PANES} panes.`);
       return;
     }
-    if (!kind) return openDialog({ kind: "views", axis });
+    if (!kind) return openDialog({ kind: "views", plan });
     if (kind !== "terminal") return;
     busy.current = true;
     try {
       const terminal = await createTerminal.mutateAsync(
         initialState.selectedSessionId,
       );
-      insert({ kind: "terminal", terminalId: terminal.id }, axis);
+      insert({ kind: "terminal", terminalId: terminal.id }, plan);
     } catch (error) {
       setNotice((error as Error).message);
     } finally {
       busy.current = false;
+      if (dialog?.kind === "views") setDialog(null);
     }
   }
   function closePane(id: string) {
@@ -359,7 +359,7 @@ function LoadedWorkbench({
       label: "Split left / right",
       key: "%",
       run: () => {
-        newPane("x");
+        newPane(planSplit("x"));
       },
     },
     {
@@ -367,7 +367,7 @@ function LoadedWorkbench({
       label: "Split top / bottom",
       key: '"',
       run: () => {
-        newPane("y");
+        newPane(planSplit("y"));
       },
     },
     ...(["h", "j", "k", "l"] as Direction[]).map((direction) => ({
@@ -505,27 +505,19 @@ function LoadedWorkbench({
     } else handles.current.delete(id);
   }
 
+  const visibleLayout =
+    dialog?.kind === "views" && layout
+      ? withSplit<PickerView>(layout, dialog.plan, {
+          kind: "picker",
+          cancel: closeDialog,
+          pending: createTerminal.isPending,
+          select: (kind) => void newPane(dialog.plan, kind),
+        })
+      : layout;
   return (
     <>
       <PaneCanvas
-        preview={
-          dialog?.kind === "views"
-            ? {
-                axis: dialog.axis,
-                picker: (
-                  <ViewPicker
-                    cancel={closeDialog}
-                    pending={createTerminal.isPending}
-                    select={async (kind) => {
-                      await newPane(dialog.axis, kind);
-                      setDialog(null);
-                    }}
-                  />
-                ),
-              }
-            : undefined
-        }
-        layout={layout}
+        layout={visibleLayout}
         terminals={resources}
         dialogOpen={!!dialog}
         focus={focus}
@@ -538,7 +530,7 @@ function LoadedWorkbench({
             hasSession={!!initialState.selectedSessionId}
             showDetached={() => openDialog({ kind: "terminals" })}
             showSessions={showSessions}
-            newTerminal={() => newPane("x", "terminal")}
+            newTerminal={() => newPane(planSplit("x"), "terminal")}
           />
         ) : (
           <LoadingWorkspace notice={notice} />
@@ -575,7 +567,7 @@ function LoadedWorkbench({
               paneIds(layoutRef.current?.root ?? null).length >= MAX_PANES
             )
               setNotice("Close a pane to reopen this terminal.");
-            else insert({ kind: "terminal", terminalId: id }, "x");
+            else insert({ kind: "terminal", terminalId: id }, planSplit("x"));
           }}
         />
       </StatusBar>
@@ -626,7 +618,7 @@ function LoadedWorkbench({
           close={closeDialog}
           reopen={(id) => {
             closeDialog();
-            insert({ kind: "terminal", terminalId: id }, "x");
+            insert({ kind: "terminal", terminalId: id }, planSplit("x"));
           }}
           terminate={terminate}
           notice={notice}

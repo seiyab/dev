@@ -2,16 +2,20 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { isEscape } from "#src/dialog.js";
 import type { ViewSpec } from "@workbench/protocol";
 import styles from "./pane-canvas.module.css";
-import { views } from "./views.js";
 
+export interface PickerView {
+  kind: "picker";
+  pending: boolean;
+  select: (kind: ViewSpec["kind"]) => void;
+  cancel: () => void;
+}
 export function ViewPicker({
   pending,
   select,
   cancel,
-}: {
-  pending: boolean;
-  select: (kind: ViewSpec["kind"]) => void;
-  cancel: () => void;
+  views,
+}: PickerView & {
+  views: Record<ViewSpec["kind"], { key: string; title: string }>;
 }) {
   const picker = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

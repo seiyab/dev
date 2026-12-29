@@ -2,23 +2,23 @@ export const MAX_PANES = 16;
 export const MAX_TERMINALS = 64;
 export type Direction = "h" | "j" | "k" | "l";
 export type ViewSpec = { kind: "terminal"; terminalId: string };
-export interface Pane {
+export interface Pane<V = ViewSpec> {
   type: "pane";
   id: string;
-  view: ViewSpec;
+  view: V;
 }
-export type PaneNode =
-  | Pane
+export type PaneNode<V = ViewSpec> =
+  | Pane<V>
   | {
       type: "split";
       id: string;
       axis: "x" | "y";
       ratio: number;
-      first: PaneNode;
-      second: PaneNode;
+      first: PaneNode<V>;
+      second: PaneNode<V>;
     };
-export interface Layout {
-  root: PaneNode | null;
+export interface Layout<V = ViewSpec> {
+  root: PaneNode<V> | null;
   activeId: string | null;
   zoomedId: string | null;
 }
@@ -77,7 +77,7 @@ export interface WorkspaceState {
 export const validId = (id: unknown): id is string =>
   typeof id === "string" && /^[a-z0-9-]{1,64}$/.test(id);
 
-export function panes(node: PaneNode | null): Pane[] {
+export function panes<V>(node: PaneNode<V> | null): Pane<V>[] {
   if (!node) return [];
   return node.type === "pane"
     ? [node]
@@ -155,29 +155,30 @@ export function parseLayout(
   return { root, activeId: layout.activeId, zoomedId: layout.zoomedId };
 }
 
-export function replace(
-  node: PaneNode | null,
+export function replace<V>(
+  node: PaneNode<V> | null,
   id: string,
-  replacement: PaneNode | null,
-): PaneNode | null {
+  replacement: PaneNode<V> | null,
+): PaneNode<V> | null {
   if (!node || node.id === id) return replacement;
   if (node.type === "pane") return node;
   const first = replace(node.first, id, replacement),
     second = replace(node.second, id, replacement);
   return first && second ? { ...node, first, second } : (first ?? second);
 }
-export function split(
-  root: PaneNode | null,
+export function split<V>(
+  root: PaneNode<V> | null,
   target: string | null,
-  leaf: Pane,
+  leaf: Pane<V>,
   axis: "x" | "y",
-): PaneNode {
+  splitId: string = crypto.randomUUID(),
+): PaneNode<V> {
   if (!root) return leaf;
   const first = panes(root).find((p) => p.id === target);
   if (!first || !target) throw new Error("Missing split target");
   return replace(root, target, {
     type: "split",
-    id: crypto.randomUUID(),
+    id: splitId,
     axis,
     ratio: 0.5,
     first,
