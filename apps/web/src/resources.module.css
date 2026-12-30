@@ -108,3 +108,24 @@
 .completed {
   color: var(--completed);
 }
+.inspector header {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.inspector header strong {
+  font-size: 16px;
+  color: var(--text);
+  margin-right: auto;
+}
+.inspector section {
+  padding-inline: 10px;
+  margin-inline: -10px;
+}
+.inspector section[aria-current] {
+  background: var(--accent-tint);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.inspector section:not([aria-current]) .actions kbd {
+  visibility: hidden;
+}

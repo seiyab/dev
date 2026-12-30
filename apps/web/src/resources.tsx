@@ -4,7 +4,7 @@ import { serviceResource, type ResourceAction } from "./resource.js";
 import { pullResources, type PullStatusQuery } from "./pulls.js";
 import { ecq } from "@seiyab/ecq";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type {
   PortForward,
   TerminalResource,
@@ -74,6 +74,50 @@ export function Resources({
     : (query.data?.listeners.filter((row) => row.sessionId === sessionId) ??
       []);
   const resources = [...pulls, ...rows.map(serviceResource)];
+  const [selectedId, setSelectedId] = useState<string>();
+  const selected =
+    resources.find((resource) => resource.id === selectedId) ?? resources[0];
+  const selectedRow = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    setSelectedId(open ? selected?.id : undefined);
+    const row = selectedRow.current;
+    if (row && !row.contains(document.activeElement)) row.focus();
+  }, [open, selected?.id]);
+
+  function handleKey(event: KeyboardEvent) {
+    if (
+      !selected ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    const { key } = event;
+    const row = selectedRow.current;
+    if (!row) return;
+    if (
+      key === "j" ||
+      key === "ArrowDown" ||
+      key === "k" ||
+      key === "ArrowUp"
+    ) {
+      event.preventDefault();
+      const step = key === "j" || key === "ArrowDown" ? 1 : -1;
+      const next = resources[resources.indexOf(selected) + step];
+      if (next) setSelectedId(next.id);
+      return;
+    }
+    if (!/^[a-z]$/.test(key)) return;
+    const control = row.querySelector<HTMLElement>(
+      `[aria-keyshortcuts="${key}"]`,
+    );
+    if (control) {
+      event.preventDefault();
+      if (!event.repeat) control.click();
+    }
+  }
+
   const path = "/api/sessions/" + sessionId + "/forwards";
   const stopForward = useMutation({
     mutationFn: (id: string) => request(path + "/" + id, { method: "DELETE" }),
@@ -153,17 +197,32 @@ export function Resources({
         <Dialog
           class={styles.inspector}
           aria-label="Resource Inspector"
+          onKeyDown={handleKey}
           close={close}
         >
           <header>
             <strong>Resource Inspector</strong>
-            <button onClick={close}>Close</button>
+            <span>
+              <kbd>j</kbd>/<kbd>k</kbd> Navigate
+            </span>
+            <button onClick={close}>
+              Close <kbd aria-hidden="true">Esc</kbd>
+            </button>
           </header>
           {failed && (
             <p role="alert">{notice || "Could not update links. Try again."}</p>
           )}
           {resources.map((resource) => (
-            <section key={resource.id}>
+            <section
+              key={resource.id}
+              ref={resource === selected ? selectedRow : undefined}
+              data-initial-focus={resource === selected ? "" : undefined}
+              aria-current={resource === selected ? "true" : undefined}
+              aria-label={resource.label}
+              tabIndex={-1}
+              onFocusIn={() => setSelectedId(resource.id)}
+              onClick={() => setSelectedId(resource.id)}
+            >
               <strong class={styles.heading}>
                 <StatusIcon status={resource.status} size={16} />
                 {resource.label} {resource.title}

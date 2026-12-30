@@ -737,6 +737,42 @@ test("switching sessions waits for queued layout saves", async ({ page }) => {
   }
 });
 
+test("resource keyboard selection and shortcuts", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await command(
+    page,
+    `node -e 'for (const port of [3175,3176]) require("http").createServer().listen(port,"127.0.0.1")'`,
+  );
+  await expect(
+    page.getByRole("region", { name: "Session resources" }).getByRole("button"),
+  ).toHaveCount(3, { timeout: 9000 });
+  await prefix(page, "i");
+  const inspector = page.getByRole("dialog", { name: "Resource Inspector" });
+  const rows = inspector.locator("section");
+  const first = rows.first();
+  const second = rows.last();
+  await expect(first).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(second).toBeFocused();
+  await expect(second.locator("kbd").first()).toBeVisible();
+  await expect(first.locator("kbd").first()).toBeHidden();
+  await page.keyboard.press("ArrowDown");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("y");
+  await expect(inspector.getByRole("status")).toHaveText("Copied to clipboard");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "127.0.0.1" + (await second.getAttribute("aria-label")),
+  );
+  await page.keyboard.press("ArrowUp");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("j");
+  await page.keyboard.press("Escape");
+  await prefix(page, "i");
+  await expect(first).toBeFocused();
+});
+
 test("inspect and forward a detached terminal service", async ({ page }) => {
   writeFileSync(
     join(dir, "service.mjs"),
@@ -760,7 +796,7 @@ test("inspect and forward a detached terminal service", async ({ page }) => {
   const inspector = page.getByRole("dialog", { name: "Resource Inspector" });
   await expect(inspector).toContainText("127.0.0.1:3175");
   const popup = page.waitForEvent("popup");
-  await inspector.getByText("Open as HTTP").click();
+  await page.keyboard.press("o");
   const tab = await popup;
   await expect(tab.locator("body")).toContainText("No cookies");
   const url = tab.url();
@@ -783,13 +819,15 @@ test("inspect and forward a detached terminal service", async ({ page }) => {
         }),
     ),
   ).toBe("ready");
-  await inspector.getByText(/Focus terminal/).click();
+  await page.keyboard.press("t");
+  await expect(inspector).toBeHidden();
   await expect(page.locator("[data-pane-id]")).toHaveCount(1);
   await saved(page);
   await page.reload();
   await expect(bar.getByRole("link")).toHaveAttribute("href", url.slice(0, -1));
   await prefix(page, "i");
-  await inspector.getByText("Stop forwarding").click();
+  await expect(inspector.getByText("Stop forwarding")).toBeVisible();
+  await page.keyboard.press("d");
   await expect(inspector.getByText("Open as HTTP")).toBeVisible();
   expect((await tab.reload())?.status()).toBe(403);
   const reopened = page.waitForEvent("popup");
