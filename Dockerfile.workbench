@@ -21,7 +21,7 @@ RUN pnpm --filter @workbench/bridge... --filter @workbench/git-broker... install
     && pnpm --filter @workbench/git-broker build \
     && mkdir -p /home/node/workspace /home/node/.workbench /home/node/.box-capability \
     && chown -R node:node /home/node/workspace /home/node/.workbench /home/node/.box-capability \
-    && install -d -m 755 -o node -g node /home/node/.local \
+    && install -d -m 755 -o node -g node /home/node/.local /home/node/.local/share \
     && install -d -m 700 -o node -g node /home/node/.codex /home/node/.local/share/nvim \
     && ln -s /home/node/.workbench /home/node/.history \
     && chsh -s /usr/bin/zsh node \
