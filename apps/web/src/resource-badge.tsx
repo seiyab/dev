@@ -67,12 +67,12 @@ export function ResourceBadge({
 }
 
 const controls = {
-  copy: [Copy, "Copy"],
-  open: [ExternalLink, "Open"],
-  focus: [SquareTerminal, "Focus terminal"],
-  unlink: [Unlink, "Unlink"],
-  forward: [ArrowUpRight, "Open as HTTP"],
-  "stop-forward": [CircleStop, "Stop forwarding"],
+  copy: [Copy, "Copy", "y"],
+  open: [ExternalLink, "Open", "o"],
+  focus: [SquareTerminal, "Focus terminal", "t"],
+  unlink: [Unlink, "Unlink", "d"],
+  forward: [ArrowUpRight, "Open as HTTP", "o"],
+  "stop-forward": [CircleStop, "Stop forwarding", "d"],
 } as const;
 export function ActionControl({
   action,
@@ -85,20 +85,30 @@ export function ActionControl({
   busy: boolean;
   terminal?: string;
 }) {
-  const [Icon, label] = controls[action.type];
+  const [Icon, label, shortcut] = controls[action.type];
   const content = (
     <>
       <Icon size={16} aria-hidden="true" />
       {label}
       {terminal && " · " + terminal}
+      <kbd aria-hidden="true">{shortcut}</kbd>
     </>
   );
   return action.type === "open" ? (
-    <a href={action.url} target="_blank" rel="noopener noreferrer">
+    <a
+      aria-keyshortcuts={shortcut}
+      href={action.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {content}
     </a>
   ) : (
-    <button disabled={busy} onClick={() => run(action)}>
+    <button
+      aria-keyshortcuts={shortcut}
+      disabled={busy}
+      onClick={() => run(action)}
+    >
       {content}
     </button>
   );
