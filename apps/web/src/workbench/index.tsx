@@ -27,23 +27,33 @@ import {
 import {
   MAX_PANES,
   paneIds,
+  terminalPane,
+  type ViewSpec,
   parseLayout,
   replace,
-  split,
   type Direction,
   type Layout,
   type TerminalResource,
   type WorkspaceState,
 } from "@workbench/protocol";
-import { TerminalCanvas } from "./terminal-canvas.js";
+import { PaneCanvas } from "./pane-canvas.js";
 import { EmptyWorkspace, LoadingWorkspace } from "./empty-workspace.js";
-import type { TerminalHandle } from "#src/terminal-pane.js";
-import { neighbor, resizePane } from "#src/layout.js";
+import type { ViewHandle } from "./views.js";
+import {
+  neighbor,
+  resizePane,
+  planSplit,
+  withSplit,
+  type SplitPlan,
+} from "#src/layout.js";
 
 import { CommandPicker, type Command } from "./command-picker.js";
 import { DetachedTerminalPicker } from "./detached-terminal-picker.js";
 
+import type { PickerView } from "./view-picker.js";
+
 type DialogState =
+  | { kind: "views"; plan: SplitPlan }
   | { kind: "resources" }
   | { kind: "terminals" }
   | { kind: "commands" }
@@ -84,7 +94,7 @@ function LoadedWorkbench({
   const blocked = useRef(false);
   const busy = useRef(false);
   const changingSession = useRef(false);
-  const handles = useRef(new Map<string, TerminalHandle>());
+  const handles = useRef(new Map<string, ViewHandle>());
   const [mode, setMode] = useState<WorkbenchMode>("normal");
   const modeRef = useRef(mode);
   const [connectionLabel, setConnectionLabel] = useState("");
@@ -169,13 +179,13 @@ function LoadedWorkbench({
       } else commit(next);
     }
   }
-  function focusTerminal() {
+  function focusView() {
     const id = layoutRef.current?.activeId;
     if (id) handles.current.get(id)?.focus();
   }
   function closeDialog() {
     setDialog(null);
-    requestAnimationFrame(focusTerminal);
+    requestAnimationFrame(focusView);
   }
   function openDialog(next: DialogState) {
     if (!blocked.current) setNotice("");
@@ -194,7 +204,7 @@ function LoadedWorkbench({
   function showSessions() {
     openDialog({ kind: "sessions", initialView: "sessions" });
   }
-  function insert(id: string, axis: "x" | "y") {
+  function insert(view: ViewSpec, plan: SplitPlan) {
     const current = layoutRef.current;
     if (
       !current ||
@@ -202,11 +212,7 @@ function LoadedWorkbench({
       blocked.current
     )
       return;
-    const next = {
-      root: split(current.root, current.activeId, id, axis),
-      activeId: id,
-      zoomedId: null,
-    };
+    const next = withSplit(current, plan, view);
     if (!parseLayout(next, currentResources())) {
       setNotice(
         "Layout nesting limit reached. The terminal is available in the detached picker.",
@@ -215,7 +221,7 @@ function LoadedWorkbench({
     }
     commit(next);
   }
-  async function newPane(axis: "x" | "y") {
+  async function newPane(plan: SplitPlan, kind?: ViewSpec["kind"]) {
     const current = layoutRef.current;
     if (
       !current ||
@@ -228,16 +234,19 @@ function LoadedWorkbench({
       setNotice(`A layout supports up to ${MAX_PANES} panes.`);
       return;
     }
+    if (!kind) return openDialog({ kind: "views", plan });
+    if (kind !== "terminal") return;
     busy.current = true;
     try {
       const terminal = await createTerminal.mutateAsync(
         initialState.selectedSessionId,
       );
-      insert(terminal.id, axis);
+      insert({ kind: "terminal", terminalId: terminal.id }, plan);
     } catch (error) {
       setNotice((error as Error).message);
     } finally {
       busy.current = false;
+      if (dialog?.kind === "views") setDialog(null);
     }
   }
   function closePane(id: string) {
@@ -350,7 +359,7 @@ function LoadedWorkbench({
       label: "Split left / right",
       key: "%",
       run: () => {
-        void newPane("x");
+        newPane(planSplit("x"));
       },
     },
     {
@@ -358,7 +367,7 @@ function LoadedWorkbench({
       label: "Split top / bottom",
       key: '"',
       run: () => {
-        void newPane("y");
+        newPane(planSplit("y"));
       },
     },
     ...(["h", "j", "k", "l"] as Direction[]).map((direction) => ({
@@ -382,7 +391,7 @@ function LoadedWorkbench({
       key: "[",
       run: () => {
         const id = layoutRef.current?.activeId;
-        if (id) handles.current.get(id)?.copyMode();
+        if (id) handles.current.get(id)?.terminal?.copyMode();
       },
     },
     { id: "zoom", label: "Toggle pane zoom", key: "z", run: zoom },
@@ -394,7 +403,7 @@ function LoadedWorkbench({
             key: "",
             run: () => {
               const id = layoutRef.current?.activeId;
-              if (id) handles.current.get(id)?.connectionAction.run();
+              if (id) handles.current.get(id)?.terminal?.connectionAction.run();
             },
           },
         ]
@@ -426,7 +435,7 @@ function LoadedWorkbench({
       key: "Ctrl-g",
       run: () => {
         const id = layoutRef.current?.activeId;
-        if (id) handles.current.get(id)?.literalPrefix();
+        if (id) handles.current.get(id)?.terminal?.literalPrefix();
       },
     },
   ];
@@ -488,37 +497,47 @@ function LoadedWorkbench({
   const resizeRef = useRef(resize);
   resizeRef.current = resize;
 
-  function registerTerminal(id: string, handle: TerminalHandle | null) {
+  function registerView(id: string, handle: ViewHandle | null) {
     if (handle) {
       handles.current.set(id, handle);
       if (id === layout?.activeId)
-        setConnectionLabel(handle.connectionAction.label);
+        setConnectionLabel(handle.terminal?.connectionAction.label ?? "");
     } else handles.current.delete(id);
   }
 
+  const visibleLayout =
+    dialog?.kind === "views" && layout
+      ? withSplit<PickerView>(layout, dialog.plan, {
+          kind: "picker",
+          cancel: closeDialog,
+          pending: createTerminal.isPending,
+          select: (kind) => void newPane(dialog.plan, kind),
+        })
+      : layout;
   return (
     <>
-      <TerminalCanvas
-        layout={layout}
+      <PaneCanvas
+        layout={visibleLayout}
         terminals={resources}
         dialogOpen={!!dialog}
         focus={focus}
         closePane={closePane}
         onAuthRequired={onAuthRequired}
-        register={registerTerminal}
+        register={registerView}
       >
         {layout ? (
           <EmptyWorkspace
             hasSession={!!initialState.selectedSessionId}
             showDetached={() => openDialog({ kind: "terminals" })}
             showSessions={showSessions}
-            newTerminal={() => void newPane("x")}
+            newTerminal={() => newPane(planSplit("x"), "terminal")}
           />
         ) : (
           <LoadingWorkspace notice={notice} />
         )}
-      </TerminalCanvas>
+      </PaneCanvas>
       <StatusBar
+        inert={dialog?.kind === "views"}
         session={session}
         branch={session ? branches.data?.[session.directory] : undefined}
         mode={mode}
@@ -542,13 +561,13 @@ function LoadedWorkbench({
           close={closeDialog}
           focus={(id) => {
             closeDialog();
-            if (paneIds(layoutRef.current?.root ?? null).includes(id))
-              focus(id);
+            const attached = terminalPane(layoutRef.current?.root ?? null, id);
+            if (attached) focus(attached.id);
             else if (
               paneIds(layoutRef.current?.root ?? null).length >= MAX_PANES
             )
               setNotice("Close a pane to reopen this terminal.");
-            else insert(id, "x");
+            else insert({ kind: "terminal", terminalId: id }, planSplit("x"));
           }}
         />
       </StatusBar>
@@ -594,12 +613,12 @@ function LoadedWorkbench({
       {dialog?.kind === "terminals" && (
         <DetachedTerminalPicker
           terminals={resources.filter(
-            (t) => !paneIds(layout?.root ?? null).includes(t.id),
+            (t) => !terminalPane(layout?.root ?? null, t.id),
           )}
           close={closeDialog}
           reopen={(id) => {
             closeDialog();
-            insert(id, "x");
+            insert({ kind: "terminal", terminalId: id }, planSplit("x"));
           }}
           terminate={terminate}
           notice={notice}

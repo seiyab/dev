@@ -42,7 +42,7 @@ export function workspaceStore(
 function createDefaultWorkspace(workspaceDir: string): WorkspaceState {
   // Reuse the original prototype's tmux session on upgrade.
   const state: WorkspaceState = {
-    version: 3,
+    version: 4,
     sessions: [],
     selectedSessionId: "default",
     revision: 0,
@@ -55,7 +55,11 @@ function createDefaultWorkspace(workspaceDir: string): WorkspaceState {
       },
     ],
     layout: {
-      root: { type: "terminal", id: "terminal" },
+      root: {
+        type: "pane",
+        id: "terminal",
+        view: { kind: "terminal", terminalId: "terminal" },
+      },
       activeId: "terminal",
       zoomedId: null,
     },
@@ -89,7 +93,7 @@ function loadWorkspace(file: string, workspaceDir: string) {
 
   const stored = JSON.parse(content) as WorkspaceState;
   if (
-    ![1, 2, 3].includes(stored.version) ||
+    ![1, 2, 3, 4].includes(stored.version) ||
     !Number.isSafeInteger(stored.revision) ||
     stored.revision < 0 ||
     !Array.isArray(stored.terminals) ||
@@ -124,7 +128,7 @@ function loadWorkspace(file: string, workspaceDir: string) {
       sessionId: "default",
     }));
   }
-  if (stored.version !== 3 && Array.isArray(stored.sessions))
+  if (stored.version < 3 && Array.isArray(stored.sessions))
     stored.sessions = stored.sessions.map((s) => ({
       ...s,
       pulls: [],
@@ -192,8 +196,8 @@ function loadWorkspace(file: string, workspaceDir: string) {
     ) !== JSON.stringify(layout)
   )
     throw new Error("Invalid selected layout");
-  const state: WorkspaceState = { ...stored, version: 3, layout };
-  return { state, migrated: stored.version !== 3 };
+  const state: WorkspaceState = { ...stored, version: 4, layout };
+  return { state, migrated: stored.version !== 4 };
 }
 
 export function rememberDirectory(state: WorkspaceState, directory: string) {

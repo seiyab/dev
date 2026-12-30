@@ -167,7 +167,8 @@ tmux preserves processes and redraws the current terminal on reconnect. Complete
 historical scrollback restoration is deferred. Offer a picker for detached
 terminals so their processes remain discoverable.
 
-Splitting creates a terminal in the current work session’s configured directory. Inheriting
+Splitting previews the new pane with a view picker. Escape restores the previous layout.
+Choosing Terminal (t) creates a shell in the work session’s configured directory. Inheriting
 the active shell's current directory is deferred. On focus or geometry changes,
 the active controller supplies terminal dimensions to the bridge and PTY.
 

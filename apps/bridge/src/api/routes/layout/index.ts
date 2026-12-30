@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { parseLayout, paneIds } from "@workbench/protocol";
+import { parseLayout, panes } from "@workbench/protocol";
 import type { WorkspaceStore } from "#src/api/state/workspace.js";
 import type { TerminalState } from "#src/api/state/terminals.js";
 
@@ -42,7 +42,13 @@ export function registerUpdateLayout(
         ),
     );
     if (!layout) return c.text("Invalid layout", 400);
-    if (paneIds(layout.root).some((id) => terminalState.deleting.has(id)))
+    if (
+      panes(layout.root).some(
+        ({ view }) =>
+          view.kind === "terminal" &&
+          terminalState.deleting.has(view.terminalId),
+      )
+    )
       return c.text("Terminal is being terminated", 409);
     return c.json(workspace.update({ ...workspace.get(), layout }));
   });

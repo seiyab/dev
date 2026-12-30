@@ -31,7 +31,8 @@ is reset when the bridge restarts.
 
 Each work session has a working directory, pane layout, and its own terminal
 resources. Click a pane to focus it; its green border indicates where ordinary
-keyboard input goes. Splits create new terminals in the session's directory. Each
+keyboard input goes. Splits open a view picker in the proposed pane. Press `t`
+or Enter to start a terminal in the session's directory, or Escape to cancel. Each
 terminal has its own shell and tmux session. Splitting, resizing, and zooming preserve existing terminal views
 and processes.
 

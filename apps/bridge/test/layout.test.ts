@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { paneIds, parseLayout, type PaneNode } from "@workbench/protocol";
+import {
+  createPane,
+  split,
+  terminalPane,
+  paneIds,
+  parseLayout,
+  type PaneNode,
+} from "@workbench/protocol";
 import {
   neighbor,
   placements,
+  planSplit,
+  withSplit,
   replace,
   resizePane,
 } from "../../web/src/layout.js";
@@ -13,14 +22,14 @@ const tree: PaneNode = {
   id: "outer",
   axis: "x",
   ratio: 0.5,
-  first: { type: "terminal", id: "left" },
+  first: createPane({ kind: "terminal", terminalId: "left" }, "left"),
   second: {
     type: "split",
     id: "inner",
     axis: "y",
     ratio: 0.5,
-    first: { type: "terminal", id: "top" },
-    second: { type: "terminal", id: "bottom" },
+    first: createPane({ kind: "terminal", terminalId: "top" }, "top"),
+    second: createPane({ kind: "terminal", terminalId: "bottom" }, "bottom"),
   },
 };
 
@@ -72,4 +81,38 @@ test("layout validation rejects dangling focus, invalid zoom and unknown termina
     parseLayout({ root: null, activeId: null, zoomedId: null }, []),
     { root: null, activeId: null, zoomedId: null },
   );
+});
+
+test("split preserves the original view and rejects duplicate terminal attachments", () => {
+  const view = { kind: "terminal", terminalId: "shell" } as const;
+  const first = createPane(view, "first");
+  const root = split(first, first.id, createPane(view, "second"), "x");
+  assert.deepEqual(terminalPane(root, "shell"), first);
+  assert.deepEqual(paneIds(root), ["first", "second"]);
+  assert.equal(
+    parseLayout({ root, activeId: "second", zoomedId: null }, [
+      { id: "shell" },
+    ]),
+    null,
+  );
+});
+
+test("a picker uses the chosen view's placement but cannot be persisted", () => {
+  const layout = { root: tree, activeId: "top", zoomedId: "top" };
+  const plan = planSplit("x");
+  const draft = withSplit(layout, plan, { kind: "picker" });
+  const chosen = withSplit(layout, plan, {
+    kind: "terminal",
+    terminalId: "new",
+  } as const);
+  const resources = ["left", "top", "bottom", "new"].map((id) => ({ id }));
+  assert.equal(parseLayout(draft, resources), null);
+  assert.deepEqual(parseLayout(chosen, resources), chosen);
+  assert.equal(draft.activeId, chosen.activeId);
+  assert.equal(draft.zoomedId, null);
+  assert.deepEqual(
+    placements(draft.root).map(({ node, rect }) => [node.id, rect]),
+    placements(chosen.root).map(({ node, rect }) => [node.id, rect]),
+  );
+  assert.equal(layout.zoomedId, "top");
 });
